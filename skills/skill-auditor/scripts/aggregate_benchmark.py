@@ -4,7 +4,9 @@
 # licensed under the Apache License 2.0. See NOTICE at the repository root.
 # Local changes: attribution header; case and config discovery also accepts
 # descriptive directory names and single-run configs (grading.json directly
-# inside with_skill/ without a run-1/ level). Everything else is unchanged.
+# inside with_skill/ without a run-1/ level); deterministic primary-before-baseline
+# config ordering (with_*/new_* before without_*/old_*/baseline*); eval_name
+# propagation onto run entries; and dynamic runs_per_configuration calculation.
 #
 """
 Aggregate individual run results into benchmark summary statistics.
@@ -71,6 +73,16 @@ def calculate_stats(values: list[float]) -> dict:
     }
 
 
+def config_sort_key(name: str) -> tuple[int, str]:
+    """Order treatment configs (with_*, new_*) before baseline configs (without_*, old_*, baseline*)."""
+    lower = name.lower()
+    if lower == "with_skill" or lower.startswith(("with_", "new_")):
+        return (0, lower)
+    if lower in {"without_skill", "old_skill", "baseline"} or lower.startswith(("without_", "old_", "baseline")):
+        return (2, lower)
+    return (1, lower)
+
+
 def discover_eval_dirs(search_dir: Path) -> list:
     """Find case directories: eval-* by preference, else any graded subdirectory."""
     eval_dirs = sorted(p for p in search_dir.glob("eval-*") if p.is_dir())
@@ -107,11 +119,14 @@ def load_run_results(benchmark_dir: Path) -> dict:
     results: dict[str, list] = {}
 
     for eval_idx, eval_dir in enumerate(eval_dirs):
+        eval_name = eval_dir.name
         metadata_path = eval_dir / "eval_metadata.json"
         if metadata_path.exists():
             try:
                 with open(metadata_path) as mf:
-                    eval_id = json.load(mf).get("eval_id", eval_idx)
+                    meta = json.load(mf)
+                eval_id = meta.get("eval_id", eval_idx)
+                eval_name = meta.get("eval_name") or eval_dir.name
             except (json.JSONDecodeError, OSError):
                 eval_id = eval_idx
         else:
@@ -121,7 +136,7 @@ def load_run_results(benchmark_dir: Path) -> dict:
                 eval_id = eval_idx
 
         # Discover config directories dynamically rather than hardcoding names
-        for config_dir in sorted(eval_dir.iterdir()):
+        for config_dir in sorted(eval_dir.iterdir(), key=lambda p: config_sort_key(p.name)):
             if not config_dir.is_dir():
                 continue
             run_dirs = sorted(config_dir.glob("run-*"))
@@ -154,6 +169,7 @@ def load_run_results(benchmark_dir: Path) -> dict:
                 # Extract metrics
                 result = {
                     "eval_id": eval_id,
+                    "eval_name": eval_name,
                     "run_number": run_number,
                     "pass_rate": grading.get("summary", {}).get("pass_rate", 0.0),
                     "passed": grading.get("summary", {}).get("passed", 0),
@@ -198,7 +214,7 @@ def load_run_results(benchmark_dir: Path) -> dict:
 
                 results[config].append(result)
 
-    return results
+    return {k: results[k] for k in sorted(results.keys(), key=config_sort_key)}
 
 
 def aggregate_results(results: dict) -> dict:
@@ -208,7 +224,7 @@ def aggregate_results(results: dict) -> dict:
     Returns run_summary with stats for each configuration and delta.
     """
     run_summary = {}
-    configs = list(results.keys())
+    configs = sorted(results.keys(), key=config_sort_key)
 
     for config in configs:
         runs = results.get(config, [])
@@ -261,10 +277,14 @@ def generate_benchmark(benchmark_dir: Path, skill_name: str = "", skill_path: st
 
     # Build runs array for benchmark.json
     runs = []
+    run_counts: dict[tuple[str, str, int], int] = {}
     for config in results:
         for result in results[config]:
+            key = (config, str(result.get("eval_name", "")), result["eval_id"])
+            run_counts[key] = run_counts.get(key, 0) + 1
             runs.append({
                 "eval_id": result["eval_id"],
+                "eval_name": result.get("eval_name", str(result["eval_id"])),
                 "configuration": config,
                 "run_number": result["run_number"],
                 "result": {
@@ -281,12 +301,13 @@ def generate_benchmark(benchmark_dir: Path, skill_name: str = "", skill_path: st
                 "notes": result["notes"]
             })
 
-    # Determine eval IDs from results
+    # Determine eval IDs and runs per configuration from results
     eval_ids = sorted(set(
         r["eval_id"]
         for config in results.values()
         for r in config
     ))
+    runs_per_configuration = max(run_counts.values()) if run_counts else 0
 
     benchmark = {
         "metadata": {
@@ -296,7 +317,7 @@ def generate_benchmark(benchmark_dir: Path, skill_name: str = "", skill_path: st
             "analyzer_model": "<model-name>",
             "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "evals_run": eval_ids,
-            "runs_per_configuration": 3
+            "runs_per_configuration": runs_per_configuration
         },
         "runs": runs,
         "run_summary": run_summary,

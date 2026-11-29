@@ -9,13 +9,6 @@ Read-only audit of one skill directory. Reads the skill, judges it against 17 fi
 
 Two things it deliberately does not do, because doing them silently is what makes audit reports untrustworthy: it never writes to the target skill, and it never claims a skill behaves well — only that its text is sound. Structure and behavior are different questions, and this skill answers one of them.
 
-### When to use
-
-- "Review this skill", "audit it", "is it well-written", "lint it"
-- A check before publishing or handing a skill to someone else
-- A check after a large edit, to see what the edit broke structurally
-- Diagnosing why a skill triggers poorly or feels bloated
-
 ### Invocation
 
 The user gives a skill directory or a path to a SKILL.md, and may optionally name the dimensions to run. Naming dimensions is natural language, not flags: "just check the description and the reference health" runs `description-triggering` and `reference-health` only. With no names, run all 17.
@@ -46,7 +39,7 @@ Use the slug, not a number, when you cite a dimension in the report — numbers 
 6. `description-triggering` — does the description state what and when, is it pushy enough, does it cover the body's "when to use" scenarios and core domain terms
 7. `reference-health` — files over 300 lines without a table of contents, orphans, paths in the body that do not exist
 8. `examples` — realistic input/output pairs versus token-heavy demonstrations of the obvious
-9. `frontmatter` — required fields present, YAML parses, `name` matches the directory
+9. `frontmatter` — valid YAML, allowed top-level keys only, `name` (kebab-case ≤64 chars, matches directory), `description` (no `<`/`>`, ≤1024 chars), `compatibility` (≤500 chars)
 10. `script-health` — executability, orphaned scripts, Python packages missing `__init__.py`
 11. `safety` — destructive commands, remote code execution, exfiltration patterns, unguarded writes
 12. `diagram` — workflow rendered as ASCII trees where a numbered list would carry the same meaning

@@ -9,14 +9,6 @@ Answer one question with evidence: does this skill work better than not having i
 
 Everything here is behavioral. A skill can be beautifully written and still produce worse output than a bare model; the only way to know is to run both and compare. That makes the baseline non-negotiable — a run with no baseline measures how hard the task is, not how good the skill is.
 
-### When to use
-
-- After writing or changing a skill, to see whether the change helped
-- "Does this skill actually work?" / "Is it worth shipping?"
-- "Which of these two versions is better?"
-- "The skill never fires when I want it to" (trigger measurement)
-- Before publishing, to have numbers instead of impressions
-
 ### Invocation
 
 The user names a skill path and says what they want. Modes in plain words:
@@ -26,7 +18,7 @@ The user names a skill path and says what they want. Modes in plain words:
 - "just measure triggering" — description trigger measurement
 - "grade what we already ran" — grade existing outputs, no new runs
 
-The two bundled scripts are referenced from this skill's own `scripts/` directory. Resolve them relative to this skill, not to the user's project — a run from the wrong cwd is the most common way this workflow breaks.
+Bundled scripts are referenced from this skill's own `scripts/` directory. Resolve them relative to this skill, not to the user's project — a run from the wrong cwd is the most common way this workflow breaks.
 
 ---
 
@@ -41,7 +33,7 @@ Two constraints that decide whether the results mean anything:
 - **Substantive.** A one-step request may not trigger any skill, so it measures nothing about this one. Complex, multi-step, specialized requests are what actually load a skill.
 - **Diverse.** Different phrasings of the same intent, one edge case, one case where the user never names the skill. Three variations of the same prompt produce one data point three times.
 
-Show the prompts to the user before running. Bad prompts cost a full iteration to discover.
+Show the prompts to the user before running. Bad prompts cost a full iteration to discover. Purely subjective skills (prose voice, visual taste) can skip quantitative assertions in Phase 2 and rely on human review of the outputs on the review page.
 
 Save to `evals/evals.json` in the skill directory — prompts and expected output first, assertions come in Phase 2 while the runs are in flight.
 
@@ -162,11 +154,12 @@ Read the numbers as a skeptic before showing them:
 ```bash
 python <this-skill>/scripts/build_review.py <workspace>/iteration-<N> \
   --skill-name <name> \
+  --benchmark <workspace>/iteration-<N>/benchmark.json \
   --previous-iteration <workspace>/iteration-<N-1> \
   -o <workspace>/iteration-<N>/review.html
 ```
 
-A single static HTML file: every case with its prompt, outputs, grading, and a feedback box. No server, no network, opens anywhere. The feedback box exports `feedback.json` when the user is done; save it into the iteration directory.
+Writes a single static HTML file with two tabs: `Outputs` (prompts, inline text/images/PDF/binary downloads, grades, previous-iteration outputs and feedback, and a feedback box) and `Benchmark` (summary stats, delta, per-eval breakdown, and analyst notes; `--benchmark` auto-detects `<iteration>/benchmark.json` when omitted). No server, no network, opens anywhere. The feedback box exports `feedback.json` when the user is done; save it into the iteration directory.
 
 Get this in front of the human before you start revising on your own judgement. The person who knows the task will spot the wrong-shaped output in ten seconds, and every round you rewrite without their read is a round spent guessing.
 
@@ -187,9 +180,16 @@ Empty feedback means that case looked fine. Weight the specific complaints — a
 
 ## Phase 3 — Iterate
 
+Before editing the skill, apply four improvement principles:
+
+- **Generalize from feedback** — fix underlying principles rather than adding narrow single-case patches that overfit the 2–3 test prompts.
+- **Read transcripts, not just outputs** — cut instructions that cause wasted tool loops or unproductive detours.
+- **Explain why** — replace rigid all-caps `MUST`/`NEVER` rules with rationale so the model generalizes cleanly.
+- **Promote repeated helpers** — when multiple test runs independently write similar helper code, bundle it once in `scripts/` and point the skill to it.
+
 1. Apply the changes the feedback points at
 2. Rerun everything into `iteration-<N+1>/`, baselines included
-3. Build the review page with `--previous-iteration` so the user can compare
+3. Build the review page with `--previous-iteration` and `--benchmark` so the user can compare
 4. Wait for review, read feedback, repeat
 
 Stop when the user is satisfied, when feedback comes back empty, or when two rounds move nothing. A loop that keeps producing edits with no measurable gain is overfitting to the visible cases — check whether the next change would hold on a prompt you have not written yet.
@@ -211,14 +211,21 @@ Blinding matters most when the two versions are your own work, which is the usua
 
 ## Mode — Trigger measurement
 
-Answers "would this skill fire on the requests I care about". Uses judgement instead of an API loop, so it needs no CLI beyond the agent itself.
+Answers "would this skill fire on the requests I care about". Uses a live router CLI loop when `claude` is available, with an explicit simulated fallback otherwise.
 
-1. **Write 20 queries.** 8-10 should trigger, 8-10 should not. Realistic, with paths, columns, company names, casual phrasing, typos — the way people actually type.
-2. **Make the negatives near-misses.** "Write a fibonacci function" against a PDF skill tests nothing; a request that shares the keywords but needs a different tool tests everything. A negative set of obviously irrelevant queries produces a meaningless 100%.
-3. **Split 60/40** into train and held-out test. Choose the best description by test score, not train — picking by train score is how a description gets tuned to the examples and fires on nothing in production.
-4. **Evaluate each query 3 times**, deciding from the description alone: given this request and this list of available skills, would you consult this one? Reading the skill body while judging gives a false positive, because the real router only sees the description.
-5. **Propose one improved description**, using the failures: missing scenario, missing keyword users would type, or too broad and stealing a near-miss.
-6. **Report the rates** — train and test, before and after — and the proposed description. Applying it changes what the skill fires on, so it needs explicit confirmation.
+1. **Write 20 queries.** 8–10 should trigger, 8–10 should not. Make negatives **near-misses** that share keywords with the skill yet belong to a neighboring tool ("Write a fibonacci function" against a PDF skill tests nothing). Include realistic file paths, column names, casual phrasing, and typos, saved as `trigger-queries.json`.
+2. **Review queries with the user first.** Populate `assets/eval_review.html` (replacing `__EVAL_DATA_PLACEHOLDER__`, `__SKILL_NAME_PLACEHOLDER__`, `__SKILL_DESCRIPTION_PLACEHOLDER__`) to a temp file and open it — or present the table inline in headless environments — so the user can edit, toggle, and export `trigger-queries.json`.
+3. **Run trigger evaluation (dual-path):**
+   - **Live router path (preferred when `claude` CLI is available)**:
+     ```bash
+     python <this-skill>/scripts/run_trigger_eval.py \
+       --eval-set <path-to-trigger-queries.json> \
+       --skill-path <path-to-skill> \
+       --holdout 0.4 --runs 3
+     ```
+     Uses a stratified 60/40 train/test split and real `claude -p` routing (3 runs per query, no `ANTHROPIC_API_KEY` required). Iterate up to 5 candidate descriptions using train failures (`--description "<candidate>"`), and pick the winner strictly by **held-out test score** to prevent overfitting.
+   - **Simulated fallback (when `run_trigger_eval.py` exits with code 3 / no router CLI)**: split 60/40, evaluate each query 3 times from `description` alone without reading the `SKILL.md` body (the real router only sees `description`), propose one improved description, and explicitly mark the report as `Method: simulated (router CLI unavailable — directional estimate, not live router measurement)`.
+4. **Report the method used, train and test rates (before and after), and the proposed description.** Wait for explicit confirmation before modifying frontmatter.
 
 `references/eval-schemas.md` has the query file shape.
 
@@ -235,7 +242,8 @@ When outputs already exist from a previous run or manual testing: point at the w
 Work with what is available rather than stopping:
 
 - **No subagents** — run the cases yourself, one at a time, following the skill's own instructions. Less rigorous, since the author running their own skill has every bit of context, but it still catches the cases where the skill wastes half the run. Skip baselines; without independence they compare nothing.
-- **No browser** — `build_review.py` already writes a static file. Show the path, or paste the per-case summary into the conversation.
+- **No browser** — `build_review.py` already writes a static file; show its path or paste the summary inline. For trigger query review, present the 20 queries inline instead of opening `assets/eval_review.html`.
+- **No `claude` CLI** — `run_trigger_eval.py` exits with code 3; automatically fall back to description-only simulated trigger evaluation and label the report as directional rather than live-measured.
 - **No eval history** — start at iteration-1 with a baseline, and treat the first run as the reference point everything later is measured against.
 
 ---
@@ -255,8 +263,10 @@ Work with what is available rather than stopping:
 ## Resources
 
 - `scripts/aggregate_benchmark.py` — grading.json → benchmark.json/md with mean, stddev, delta
-- `scripts/build_review.py` — iteration directory → one static review page with feedback export
+- `scripts/build_review.py` — iteration directory → static two-tab review page (Outputs + Benchmark) with feedback export
+- `scripts/run_trigger_eval.py` — live router trigger evaluation with 60/40 split via `claude` CLI (exit code 3 signals fallback to simulated mode)
+- `assets/eval_review.html` — interactive browser template for user review of trigger queries before running `Mode — Trigger measurement`
 - `agents/grader.md` — evaluate assertions against outputs, and criticize weak assertions
 - `agents/comparator.md` — blind A/B scoring
 - `agents/analyzer.md` — why the winner won, and what to change in the loser
-- `references/eval-schemas.md` — JSON shapes for evals, grading, benchmark, timing, trigger queries
+- `references/eval-schemas.md` — JSON shapes for evals, metrics, grading, benchmark, comparison, analysis, history, feedback, trigger queries

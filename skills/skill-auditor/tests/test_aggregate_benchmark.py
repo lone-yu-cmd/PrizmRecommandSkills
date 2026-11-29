@@ -152,6 +152,64 @@ class TestAggregateBenchmark(unittest.TestCase):
         self.assertEqual(empty_cfg["with_skill"]["tokens"]["mean"], 0)
         self.assertEqual(empty_cfg["delta"]["pass_rate"], "+0.00")
 
+        # old_skill sorted alphabetically before with_skill must NOT invert delta
+        old_vs_new = aggregate_benchmark.aggregate_results({
+            "old_skill": [{"pass_rate": 0.4, "time_seconds": 10.0, "tokens": 1000}],
+            "with_skill": [{"pass_rate": 0.9, "time_seconds": 8.0, "tokens": 800}],
+        })
+        self.assertEqual([k for k in old_vs_new if k != "delta"], ["with_skill", "old_skill"])
+        self.assertEqual(old_vs_new["delta"], {"pass_rate": "+0.50", "time_seconds": "-2.0", "tokens": "-200"})
+
+    def test_old_skill_baseline_order_eval_name_and_runs_per_configuration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bench_dir = Path(tmp)
+            # Single-run descriptive case with old_skill baseline
+            write_json(
+                bench_dir / "error-recovery" / "eval_metadata.json",
+                {"eval_id": 1, "eval_name": "Error Recovery Flow"},
+            )
+            write_json(
+                bench_dir / "error-recovery" / "old_skill" / "grading.json",
+                {"summary": {"pass_rate": 0.5, "passed": 1, "failed": 1, "total": 2}},
+            )
+            write_json(
+                bench_dir / "error-recovery" / "with_skill" / "grading.json",
+                {"summary": {"pass_rate": 1.0, "passed": 2, "failed": 0, "total": 2}},
+            )
+            # Descriptive case without eval_metadata.json falls back to dir name
+            write_json(
+                bench_dir / "fallback-case" / "old_skill" / "grading.json",
+                {"summary": {"pass_rate": 0.5, "passed": 1, "failed": 1, "total": 2}},
+            )
+            write_json(
+                bench_dir / "fallback-case" / "with_skill" / "grading.json",
+                {"summary": {"pass_rate": 1.0, "passed": 2, "failed": 0, "total": 2}},
+            )
+
+            bench1 = aggregate_benchmark.generate_benchmark(bench_dir, skill_name="existing-skill")
+            self.assertEqual(bench1["metadata"]["runs_per_configuration"], 1)
+            self.assertEqual([k for k in bench1["run_summary"] if k != "delta"], ["with_skill", "old_skill"])
+            self.assertEqual(bench1["run_summary"]["delta"]["pass_rate"], "+0.50")
+            eval_names = {(r["configuration"], r["eval_name"]) for r in bench1["runs"]}
+            self.assertIn(("with_skill", "Error Recovery Flow"), eval_names)
+            self.assertIn(("old_skill", "fallback-case"), eval_names)
+            md = aggregate_benchmark.generate_markdown(bench1)
+            self.assertIn("| Metric | With Skill | Old Skill | Delta |", md)
+
+            # Multi-run (2 runs per config)
+            bench_multi = Path(tmp) / "multi"
+            for r in (1, 2):
+                write_json(
+                    bench_multi / "eval-1" / "with_skill" / f"run-{r}" / "grading.json",
+                    {"summary": {"pass_rate": 1.0, "passed": 1, "failed": 0, "total": 1}},
+                )
+                write_json(
+                    bench_multi / "eval-1" / "old_skill" / f"run-{r}" / "grading.json",
+                    {"summary": {"pass_rate": 0.5, "passed": 1, "failed": 1, "total": 2}},
+                )
+            bench2 = aggregate_benchmark.generate_benchmark(bench_multi, skill_name="multi-skill")
+            self.assertEqual(bench2["metadata"]["runs_per_configuration"], 2)
+
     def test_generate_benchmark_and_markdown(self):
         with tempfile.TemporaryDirectory() as tmp:
             bench_dir = Path(tmp)

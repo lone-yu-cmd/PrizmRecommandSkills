@@ -6,13 +6,14 @@ JSON schemas used by skill-auditor. Load this file when you need to create or va
 1. [evals.json](#evalsjson)
 2. [eval_metadata.json](#eval_metadatajson)
 3. [timing.json](#timingjson)
-4. [grading.json](#gradingjson)
-5. [benchmark.json](#benchmarkjson)
-6. [comparison.json](#comparisonjson)
-7. [analysis.json](#analysisjson)
-8. [feedback.json](#feedbackjson)
-9. [trigger-queries.json](#trigger-queriesjson)
-8. [feedback.json](#feedbackjson)
+4. [metrics.json](#metricsjson)
+5. [grading.json](#gradingjson)
+6. [benchmark.json](#benchmarkjson)
+7. [comparison.json](#comparisonjson)
+8. [analysis.json](#analysisjson)
+9. [history.json](#historyjson)
+10. [feedback.json](#feedbackjson)
+11. [trigger-queries.json](#trigger-queriesjson)
 
 ---
 
@@ -87,6 +88,40 @@ Wall clock timing for a run. Located at `<run-dir>/timing.json`.
   "grader_duration_seconds": 26.0
 }
 ```
+
+---
+
+## metrics.json
+
+Execution metrics recorded for a single run. Located at `<run-dir>/outputs/metrics.json`.
+
+```json
+{
+  "tool_calls": {
+    "Read": 5,
+    "Write": 2,
+    "Bash": 8,
+    "Edit": 1,
+    "Glob": 2,
+    "Grep": 0
+  },
+  "total_tool_calls": 18,
+  "total_steps": 6,
+  "files_created": ["filled_form.pdf", "field_values.json"],
+  "errors_encountered": 0,
+  "output_chars": 12450,
+  "transcript_chars": 3200
+}
+```
+
+**Fields:**
+- `tool_calls`: Count per tool type
+- `total_tool_calls`: Sum of all tool calls
+- `total_steps`: Number of major execution steps
+- `files_created`: List of output files created
+- `errors_encountered`: Number of errors during execution
+- `output_chars`: Total character count of output files
+- `transcript_chars`: Character count of execution transcript
 
 ---
 
@@ -228,7 +263,7 @@ Aggregated benchmark results. Located at `<workspace>/iteration-<N>/benchmark.js
 
 **Fields:**
 - `metadata`: Benchmark run context
-- `runs[]`: Individual run results — `configuration` must be `"with_skill"` or `"without_skill"` (viewer uses this for grouping). Put each with_skill version before its baseline counterpart.
+- `runs[]`: Individual run results — `configuration` is typically `"with_skill"` vs `"without_skill"` (new skill) or `"old_skill"` (existing skill improvement). `aggregate_benchmark.py` always orders `with_skill`/`new_skill` before the baseline so `delta = primary - baseline`.
 - `run_summary`: Statistical aggregates with `mean` and `stddev` per configuration
 - `notes`: Freeform analyst observations
 
@@ -306,6 +341,53 @@ Output from post-hoc analyzer. Located at `<grading-dir>/analysis.json`.
 
 ---
 
+## history.json
+
+Tracks version progression across improvement iterations. Located at `<workspace>/history.json`.
+
+```json
+{
+  "started_at": "2026-01-15T10:30:00Z",
+  "skill_name": "pdf",
+  "current_best": "v2",
+  "iterations": [
+    {
+      "version": "v0",
+      "parent": null,
+      "expectation_pass_rate": 0.65,
+      "grading_result": "baseline",
+      "is_current_best": false
+    },
+    {
+      "version": "v1",
+      "parent": "v0",
+      "expectation_pass_rate": 0.75,
+      "grading_result": "won",
+      "is_current_best": false
+    },
+    {
+      "version": "v2",
+      "parent": "v1",
+      "expectation_pass_rate": 0.85,
+      "grading_result": "won",
+      "is_current_best": true
+    }
+  ]
+}
+```
+
+**Fields:**
+- `started_at`: ISO timestamp when improvement began
+- `skill_name`: Name of the skill under test
+- `current_best`: Version identifier of the highest-performing iteration
+- `iterations[].version`: Version identifier (`v0`, `v1`, ...)
+- `iterations[].parent`: Parent version this iteration derived from
+- `iterations[].expectation_pass_rate`: Pass rate from grading
+- `iterations[].grading_result`: `"baseline"`, `"won"`, `"lost"`, or `"tie"`
+- `iterations[].is_current_best`: Whether this version is the current best
+
+---
+
 ## feedback.json
 
 User feedback from the viewer. Located at `<workspace>/iteration-<N>/feedback.json`.
@@ -313,8 +395,8 @@ User feedback from the viewer. Located at `<workspace>/iteration-<N>/feedback.js
 ```json
 {
   "reviews": [
-    {"run_id": "eval-0-with_skill", "feedback": "missing axis labels", "timestamp": "..."},
-    {"run_id": "eval-1-with_skill", "feedback": "", "timestamp": "..."}
+    {"run_id": "error-recovery-flow/with_skill", "feedback": "missing axis labels", "timestamp": "..."},
+    {"run_id": "multi-file-refactor/with_skill", "feedback": "", "timestamp": "..."}
   ],
   "status": "complete"
 }

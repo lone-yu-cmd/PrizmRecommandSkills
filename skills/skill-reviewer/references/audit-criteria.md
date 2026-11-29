@@ -71,7 +71,7 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 **How to detect**: (a) Compare section summaries pairwise — if two sections answer the same question ("when does X happen?"), they may be redundant. (b) Compare the description field against any "When to Use" or introductory section. (c) After extraction, check if any extracted content was already partially present in an existing reference file.
 
-**Common false positives**: A brief "When to Use" section that echoes the description in bullet form is acceptable — it serves as a quick-reference for the model. Only flag if it's a full paragraph reproduction.
+**Common false positives**: A concise mode-selection or invocation routing table that dispatches between body workflows adds body-level routing detail and should not be flagged. By contrast, a `When to Use` section in the body that substantially repeats `description` triggers a `warning`, because triggering rules belong in `description` rather than the body.
 
 ## 5. Instruction Style
 
@@ -101,11 +101,11 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 **How to detect**: Parse the description field. Check for: (a) at least one verb describing output/capability, (b) at least one trigger phrase or usage context, (c) length — very short descriptions (< 20 words) are usually too vague. Also check if the description includes domain-specific keywords that users would naturally use.
 
-**Sub-check: "When to Use" consistency** — If SKILL.md body contains a "When to Use" section (or similar: "Usage", "Triggers on"), compare its trigger scenarios against the `description` field. Any scenario listed in "When to Use" but absent from `description` is a triggering gap — the skill body knows when it should fire, but the metadata that Claude uses for routing doesn't reflect it.
+**Sub-check: "When to Use" consistency** — Per the Agent Skills specification, all "when to use" triggering criteria belong in frontmatter `description` rather than the body, because routers only read `description` when deciding whether to load a skill. If SKILL.md body still contains a "When to Use" section (or similar: "Usage", "Triggers on"), compare its trigger scenarios against `description`. Any scenario listed in the body but absent from `description` is a triggering gap.
 
-- Warning threshold: ≥ 1 trigger scenario in the body's "When to Use" that has no corresponding keyword or phrase in the description.
-- How to detect: Extract bullet points or phrases from the "When to Use" section. For each, check if the description contains the same keyword, a synonym, or a semantically equivalent trigger phrase. Flag gaps.
-- The fix: add the missing trigger context to the description field so Claude can match on it during routing.
+- Warning threshold: ≥ 1 trigger scenario in the body's "When to Use" that has no corresponding keyword or phrase in `description`.
+- How to detect: Extract bullet points or phrases from the "When to Use" section. For each, check if `description` contains the same keyword, a synonym, or a semantically equivalent trigger phrase. Flag gaps.
+- The fix: migrate pure trigger scenarios and phrases from the body into `description` so the router can match on them while saving Level-2 body tokens.
 
 **Sub-check: Keyword coverage** — Scan the SKILL.md body for recurring domain-specific terms (nouns and verbs that appear 3+ times and are not common English words). If a core term is absent from the description, the skill may not trigger when users mention that term.
 
@@ -126,11 +126,11 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 - Warning threshold: Any file not referenced.
 - How to detect: List all files in `references/`. For each, search SKILL.md for the filename. If no match, it's an orphan.
 
-**Sub-check C — Broken references**: SKILL.md mentions a file path (in `references/`, `scripts/`, or `assets/`) that doesn't exist on disk.
+**Sub-check C — Broken references**: SKILL.md mentions a file path (in `references/`, `scripts/`, `assets/`, or `agents/`) that doesn't exist on disk.
 - Error threshold: Any broken reference, regardless of directory.
-- How to detect: Extract all file paths from SKILL.md that point to `references/`, `scripts/`, or `assets/` (or equivalent relative paths). Check each exists. A broken pointer to a script is just as much a bug as a broken pointer to a reference doc.
+- How to detect: Extract all file paths from SKILL.md that point to `references/`, `scripts/`, `assets/`, or `agents/` (or equivalent relative paths). Check each exists. A broken pointer to a script or subagent protocol is just as much a bug as a broken pointer to a reference doc.
 
-**Common false positives**: Files in `assets/` or `scripts/` that are invoked by commands (not loaded as context) may not appear literally in SKILL.md — they might be referenced via a script argument. For orphan detection, only flag `references/` orphans, since those are meant to be read into context. But for broken reference detection, check all directories — a path that SKILL.md tells the model to use must exist.
+**Common false positives**: Files in `assets/` or `scripts/` that are invoked by commands (not loaded as context) may not appear literally in SKILL.md — they might be referenced via a script argument. For orphan detection here, only flag `references/` orphans, since those are meant to be read into context (`agents/` orphans are checked under dimension 10). For broken reference detection, check all four directories (`references/`, `scripts/`, `assets/`, `agents/`) — a path that SKILL.md tells the model to use must exist.
 
 ## 8. Example Effectiveness
 
@@ -146,35 +146,37 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 ## 9. Frontmatter Completeness
 
-**What to measure**: Whether the YAML frontmatter is well-formed and contains all required fields of the skill format.
+**What to measure**: Whether the YAML frontmatter is well-formed and conforms to the Agent Skills validation contract (matching `skill-creator/scripts/quick_validate.py`).
 
-**Error threshold**: Missing `name` or `description` field — these are required for the skill to be recognized and triggered.
+**Error threshold**: Any of the following structural or schema failures:
+- Missing `---` delimiters or malformed YAML syntax (or frontmatter that does not parse as a YAML mapping)
+- Missing, empty, or non-string `name` or `description` field
+- Unexpected top-level frontmatter key outside the allowed set: `name`, `description`, `license`, `allowed-tools`, `metadata`, `compatibility`
+- `name` fails kebab-case (`^[a-z0-9-]+$`), starts or ends with `-`, contains consecutive hyphens (`--`), exceeds 64 characters, or does not match the skill's parent directory name
+- `description` contains angle brackets (`<` or `>`) or exceeds 1024 characters
+- Optional `compatibility` field is non-string or exceeds 500 characters
 
-**Warning threshold**: Any of the following:
-- `name` does not match the skill's directory name (causes confusion when installing/referencing)
-- `description` is present but empty or contains only whitespace
-- YAML frontmatter is malformed (not enclosed in `---` delimiters, invalid YAML syntax)
+**How to detect**: Parse the file's first lines for `---` delimiters and validate the extracted YAML mapping:
+1. `---` appears on line 1, with a closing `---` before the markdown body, and valid YAML parses into a dictionary
+2. Every top-level key is in `{name, description, license, allowed-tools, metadata, compatibility}`
+3. `name` is a non-empty string matching `^[a-z0-9-]+$` (no leading/trailing `-`, no `--`), length ≤ 64, and matches the parent directory name (case-insensitive comparison)
+4. `description` is a non-empty string without `<` or `>`, length ≤ 1024
+5. If `compatibility` is present and non-empty, it is a string with length ≤ 500
 
-**How to detect**: Parse the file's first lines for `---` delimiters. Extract the YAML block between them. Validate:
-1. `---` appears on line 1
-2. A closing `---` appears before the markdown body
-3. `name` key exists and is a non-empty string
-4. `description` key exists and is a non-empty string
-5. `name` value matches the parent directory name (case-insensitive comparison)
-
-**Common false positives**: Some skills use additional frontmatter fields (e.g., `compatibility`, `version`) — these are optional and should not be flagged as unexpected. Only check required fields.
+**Common false positives**: Valid optional top-level fields (`license`, `allowed-tools`, `metadata`, `compatibility`) should not be flagged when their types and limits hold. Custom attributes such as `version` or `author` belong nested under `metadata:` rather than as top-level frontmatter keys (top-level `version` fails `quick_validate.py`).
 
 ## 10. Script & Asset Health
 
-**What to measure**: Health of the `scripts/` and `assets/` directories, complementing the `reference-health` dimension's focus on `references/`.
+**What to measure**: Health of the `scripts/`, `agents/`, and `assets/` directories, complementing the `reference-health` dimension's focus on `references/`.
 
 **Sub-check A — Script executability**: Scripts in `scripts/` that are referenced by SKILL.md but lack execute permissions or have syntax issues.
 - Warning threshold: A `.sh` file without execute permission. A `.py` file with a syntax error detectable by `python -m py_compile`.
 - How to detect: For shell scripts, check `ls -l` for the `x` bit. For Python scripts, run `python -m py_compile` (non-destructive, read-only). Don't run scripts — just check they could run.
 
-**Sub-check B — Orphan scripts/assets**: Files in `scripts/` or `assets/` that are never referenced from SKILL.md or from other reference files.
-- Info threshold: Any unreferenced file. This is info, not warning, because scripts/assets may be invoked indirectly (via another script, or by the model at runtime based on judgment).
-- How to detect: List all files in `scripts/` and `assets/`. For each, search SKILL.md and all `references/*.md` files for the filename. If no match, flag as potentially orphaned.
+**Sub-check B — Orphan scripts, agents, and assets**: Files in `scripts/`, `agents/`, or `assets/` that are never referenced from SKILL.md or from other reference files.
+- Warning threshold: Any unreferenced file in `agents/` (`*.md`), because subagent protocols are never executed implicitly and will never load unless SKILL.md tells the orchestrator when to spawn them.
+- Info threshold: Any unreferenced file in `scripts/` or `assets/`. This is info, not warning, because scripts/assets may be invoked indirectly (via another script, or by the model at runtime based on judgment).
+- How to detect: List all files in `scripts/`, `agents/`, and `assets/`. For each, search SKILL.md and all `references/*.md` files for the filename. Flag unreferenced `agents/` files as warning and unreferenced `scripts/`/`assets/` files as info.
 
 **Sub-check C — Python package structure**: If `scripts/` contains Python files imported as modules (e.g., SKILL.md says `python -m scripts.foo`), check that `__init__.py` exists.
 - Warning threshold: Module-style invocation without `__init__.py`.
