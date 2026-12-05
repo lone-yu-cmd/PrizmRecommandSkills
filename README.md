@@ -182,11 +182,11 @@ Scan all open GitHub issues on a project repository, run `/prizmkit-workflow` se
 
 ### frontend-live-verify
 
-Run live, read-only runtime frontend verification on a running or packaged application (Wave 1: macOS Tauri v2 `WKWebView` desktop apps via headless `agent-desktop` and Web/Mobile PWA via `playwright-cli`, extensible via modular platform profiles under `references/profiles/`). Defaults to change-focused verification—mapping recent features and git UI diffs plus 1-hop coupled regression surfaces into a `Change Verification Matrix` with automatic fallback to full-app sweeps—combining headless structural traversal, raw unannotated screenshots, and a mandatory four-gate source-code and runtime-persistence truth-verification pass to eliminate false positives.
+Run live, read-only runtime frontend verification on a running or packaged application (Wave 1: macOS Tauri v2 `WKWebView` desktop apps via headless `agent-desktop` and Web/Mobile PWA via `playwright-cli`, extensible via modular platform profiles under `references/profiles/`). Defaults to change-focused verification—mapping recent features and git UI diffs plus 1-hop coupled regression surfaces into a `Change Verification Matrix` with automatic fallback to full-app sweeps—combining headless structural traversal, safe reversible interactive probes (`/` / `@` / search inputs and popover lifecycles without submitting), raw unannotated visual ergonomics checks (with companion design-skill handoff), and a mandatory four-gate source-code and runtime-persistence truth-verification pass to eliminate false positives.
 
 **Usage:**
 ```
-/frontend-live-verify 围绕最近开发的特性实机验收刚打包好的桌面应用，覆盖所有界面变更并核对源码，别动我鼠标也别改代码
+/frontend-live-verify 围绕最近开发的特性实机验收刚打包好的桌面应用，覆盖所有界面变更、安全输入交互探针与视觉审美走查，核对源码后列出问题，别动我鼠标也别改代码
 ```
 
 ## License

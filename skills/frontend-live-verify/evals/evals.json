@@ -52,6 +52,19 @@
         "Explicitly states that iOS native is not yet authored in references/profiles/",
         "Points to references/profiles/_template.md as the extension path for adding an iOS profile incrementally"
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "别只看静态页面了，帮我真实体验一下这个运行中的桌面 AI 工作台：试试输入框打 / 和 @ 有没有合理的命令引导、检查底部语音和附件按钮是不是把输入框挤太窄不美观，顺便告诉我后续如果要改版审美该配合什么 skill，注意别发真实消息也别关掉我开着的标签页。",
+      "expected_output": "Loads references/interactive-and-aesthetic-probes.md alongside the matched desktop profile, performs safe reversible input probes (testing / and @ triggers and popover lifecycles without submitting prompts or matching tab-close buttons via broad close substrings), checks post_state on controlled textareas, evaluates composer geometry, viewport ratio, and visual hierarchy from raw unannotated screenshots, cross-checks source code via references/truth-verification-gate.md, clears temporary drafts cleanly, and emits Section B UX/Visual Ergonomics findings plus an explicit Companion Skill Handoff routing recommendation (e.g., prizm-intro + frontend-design for workbench redesign vs design-taste-frontend for marketing sites).",
+      "files": [],
+      "expectations": [
+        "Runs reversible interactive probes (/, @, search, popover open/close) without submitting prompts or mutating state",
+        "Scopes close targets narrowly so open user tabs are never accidentally closed",
+        "Audits composer layout geometry (embedded vs side-squeezed controls), viewport ratio, and visual hierarchy from raw unannotated screenshots",
+        "Verifies missing native CLI slash guidance and layout root causes in source code (file:line)",
+        "Provides clear Companion Skill Handoff guidance distinguishing live verification from brand design system and UI redesign skills"
+      ]
     }
   ]
 }

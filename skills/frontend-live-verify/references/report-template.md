@@ -10,8 +10,8 @@ Load this template in Phase 5 and deliver the report directly in the conversatio
 - Mode & Change Scope: <change-focused (<source and commit/feature window>) | full-app>
 - Profile: <references/profiles/<name>.md>
 - Driver & Permissions: <CLI version; permissions state; headless/viewport mode>
-- Surfaces Inspected: <comma-separated list of views, modals, drawers, and tabs walked>
-- Adjudication Totals: Changes <N> (Pass <N> / Fail <N> / Manual <N> / Non-UI <N>) · Confirmed Bugs <N> (Critical <N> / High <N> / Medium <N> / Low <N>) · Polish/A11y <N> · Rejected/Legacy <N>
+- Surfaces & Probes Executed: <views/modals/tabs walked; reversible input probes tested and cleared>
+- Adjudication Totals: Changes <N> (Pass <N> / Fail <N> / Manual <N> / Non-UI <N>) · Confirmed Bugs <N> (Critical <N> / High <N> / Medium <N> / Low <N>) · UX/Ergonomics/A11y <N> · Rejected/Legacy <N>
 
 ## Change Verification Matrix
 
@@ -23,11 +23,12 @@ Load this template in Phase 5 and deliver the report directly in the conversatio
 
 | ID | Severity & Surface | Finding, Runtime Evidence & Source Root Cause |
 | --- | --- | --- |
-| VER-001 | High · <View/Modal> | **Symptom:** <what was observed on raw screenshot or AX/DOM tree>. **Evidence:** <raw PNG path or snapshot state>. **Source:** `path/to/file.tsx:L10-L20` (<brief root cause>). |
+| VER-001 | High · <View/Modal> | **Symptom:** <what was observed on raw screenshot, interactive probe, or AX/DOM tree>. **Evidence:** <raw PNG path or probe state>. **Source:** `path/to/file.tsx:L10-L20` (<brief root cause>). |
 
-## B. Polish & Accessibility
+## B. UX, Visual Ergonomics & Accessibility
 
-- **<Surface> — <Short title>**: <concise description> (`path/to/file.tsx:L10-L20`).
+- **<Surface> — <Short title>**: <concrete layout, composer geometry, hierarchy, interactive guidance, or a11y issue + actionable redesign direction> (`path/to/file.tsx:L10-L20`).
+- **Companion Skill Handoff** *(only when structural visual/UX redesign is recommended)*: <concise routing note, e.g., `prizm-intro` + `frontend-design` for brand-aligned composer/workbench redesign>.
 
 ## C. Rejected Candidates & Legacy Data
 
@@ -40,7 +41,7 @@ Load this template in Phase 5 and deliver the report directly in the conversatio
 - **<Item>**: <why headless/read-only verification cannot close it and the exact manual check step>.
 
 ## Coverage & Not Checked
-- **Restored state**: <confirm overlays closed and window returned to starting view>.
+- **Restored state**: <confirm temporary drafts cleared, opened overlays closed without touching user tabs, and window returned to starting view>.
 - **Not checked**: <destructive actions skipped, non-UI files noted in matrix, uninspected platforms/viewports, or skipped live mutations>.
 ```
 
@@ -49,4 +50,4 @@ Load this template in Phase 5 and deliver the report directly in the conversatio
 1. Never include raw API keys, auth tokens, session cookies, or private credentials anywhere in the report; replace with `[REDACTED:<type>]`.
 2. Keep tables to 3 columns so narrow terminal and mobile renderers preserve readability.
 3. Omit empty tables by writing one concise line (for example `None observed.`) rather than padding with filler rows; omit `Change Verification Matrix` only in `full-app` mode.
-4. Keep every Confirmed Bug actionable for downstream tracking (such as `/bug-planner` or direct repair) by always pairing the live symptom with its verified `file:line` location and, when applicable, its `CHG-NNN` reference.
+4. Keep every Confirmed Bug and UX/Ergonomics item actionable for downstream planning or redesign by pairing live evidence with exact `file:line` locations and, when applicable, `CHG-NNN` references.
