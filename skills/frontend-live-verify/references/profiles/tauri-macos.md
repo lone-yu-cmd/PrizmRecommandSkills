@@ -39,11 +39,11 @@ Verification requirements:
 Follow an observe -> act -> verify -> restore loop:
 
 ```bash
-# 1. Interactive control map of the current view
-agent-desktop snapshot -i --app "<AppName>"
+# 1. Interactive control map with element bounds (prefer --window-id and raised timeout on large WebViews)
+agent-desktop snapshot -i --window-id <w-id> --include-bounds --timeout-ms 8000
 
 # 2. Full tree (including static labels, banners, and offscreen controls)
-agent-desktop snapshot --app "<AppName>"
+agent-desktop snapshot --window-id <w-id> --timeout-ms 8000
 
 # 3. Semantic headless click on a safe target (re-find or re-snapshot after every UI change)
 agent-desktop find --app "<AppName>" --role button --name "<ButtonLabel>"
@@ -76,6 +76,8 @@ High-value Tauri `WKWebView` defect signals to inspect in snapshots and raw PNGs
 - **Duplicate hidden inputs**: `sr-only` `<input type="file">` controls lacking `tabIndex={-1}` or `aria-hidden="true"` appear as a second adjacent upload button in the AX tree.
 - **Ambiguous repeated labels**: row actions (`Preview`, `Download`, `Default Model`, `Enable`) lacking row/entity names in `aria-label`.
 - **Header/banner compression**: wide desktop windows where `shrink-0` action strips crush titles or undismissable warning banners starve the main scroll viewport.
+- **Viewport-edge clipped controls**: interactive controls whose `bounds.x + bounds.width` exceeds the locked window right edge (frequent in non-wrapping `overflow-x-auto` toolbars where macOS hides scrollbars).
+- **WKWebView native control height lock**: native form controls (such as `<select>`) ignoring CSS `min-height` under WebKit native appearance, rendering ~20–26px tall alongside taller sibling controls and breaking touch-target parity.
 - **Duplicate recovery controls and stale state text**: status badges (`Idle`, `Stalled`) contradicting last-activity preview text or persistent "running" banners.
 
 ## 5. Phase 4 Runtime Persistence Hooks
