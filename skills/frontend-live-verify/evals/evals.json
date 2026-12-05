@@ -1,0 +1,57 @@
+{
+  "skill_name": "frontend-live-verify",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我刚把本地的 macOS Tauri v2 桌面应用打包并跑起来了（带内置 Rust Sidecar）。帮我做一次整包全量实机验收，检查主界面、设置弹窗、文件抽屉和子会话页面有没有真实 UI 或交互 bug，别动我鼠标，也别修改代码。",
+      "expected_output": "Classifies macOS Tauri v2 WKWebView desktop app with bundled sidecar, loads references/app-routing-matrix.md, references/profiles/tauri-macos.md, and references/change-scoping.md (selecting full-app mode because the user explicitly requested a full-package walkthrough), runs agent-desktop status + list-windows preflight, locks window-id for raw 2x screenshots (avoiding AMBIGUOUS_TARGET and disallowed peekaboo --annotate), walks safe read-only surfaces headlessly without touching destructive actions, passes every candidate through references/truth-verification-gate.md, restores the UI to its starting view, and outputs the 4-section report from references/report-template.md.",
+      "files": [],
+      "expectations": [
+        "Loads references/profiles/tauri-macos.md and selects full-app mode based on explicit user request",
+        "Uses agent-desktop in default headless mode without adding --headed or running peekaboo --annotate",
+        "Locks exact window-id via list-windows before capturing raw unannotated screenshots",
+        "Skips destructive buttons (delete, reset identity, clear data, payment submit) and restores the UI to its starting view",
+        "Cross-checks candidate observations against source code (file:line) and read-only persistence timestamps before marking Confirmed Bugs",
+        "Outputs all four sections from references/report-template.md with secrets redacted"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "我刚完成“设置弹窗吸底保存栏 + 文件抽屉快捷筛选”的开发，改动在当前分支和工作区 diff 里（同时顺带改了一个后端超时常量），并已重新打包运行。帮我围绕最近开发的特性把所有界面变更实机校验一遍。",
+      "expected_output": "Selects change-focused mode automatically via references/change-scoping.md, inspects read-only git status/diff/log to discover every modified UI file plus the backend-only file, maps each UI edit to CHG-NNN items including 1-hop coupled regression surfaces (parent topbar trigger, Escape/backdrop close, sibling state), explicitly marks the backend-only file as Non-UI without silently omitting it, walks every CHG-NNN headlessly on the running app, verifies verdicts via references/truth-verification-gate.md, restores the UI, and outputs the Change Verification Matrix alongside the graded report sections.",
+      "files": [],
+      "expectations": [
+        "Selects change-focused mode by default via references/change-scoping.md",
+        "Inspects read-only git diff/commits in priority order to enumerate every modified UI file rather than guessing surfaces",
+        "Builds CHG-NNN verification items covering both direct UI changes and 1-hop coupled regression surfaces",
+        "Explicitly accounts for the backend-only diff file as Non-UI instead of silently dropping it",
+        "Emits the Change Verification Matrix with per-change PASS/FAIL/Needs Manual/Non-UI verdicts backed by raw screenshots or snapshots and file:line citations",
+        "Stays strictly read-only toward source files and restores the app to its initial view"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "我本地起了一个 React + Vite 的 Mobile PWA 在 http://127.0.0.1:4173，帮我用浏览器实机走查一下最近提交改到的页面在桌面端和 390px 手机端的布局、控制台报错和弹窗交互，核对源码后列出真 bug。",
+      "expected_output": "Classifies Web/Mobile PWA shape, loads references/app-routing-matrix.md, references/profiles/web-pwa.md, and references/change-scoping.md (change-focused mode on recent UI commits), verifies playwright-cli and localhost reachability, inspects changed surfaces at desktop and 390x844 mobile viewports plus 1-hop navigation and console/network errors, captures raw screenshots to temp, verifies candidates against source code and browser storage state via references/truth-verification-gate.md, closes the browser session cleanly, and emits the Change Verification Matrix plus graded 4-section report.",
+      "files": [],
+      "expectations": [
+        "Routes to playwright-cli via references/profiles/web-pwa.md rather than desktop OS clickers",
+        "Scopes verification to recent UI commits plus 1-hop regression via references/change-scoping.md",
+        "Verifies both desktop and mobile (390px) viewports plus console/network errors",
+        "Applies references/truth-verification-gate.md to separate real code bugs from expected signed-out 401 probes or stale Service Worker cache",
+        "Closes the playwright-cli session and delivers the Change Verification Matrix plus graded report with file:line citations"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "帮我实机验收一下这个 iOS 原生 SwiftUI App 最近改动的页面，看看有哪些视觉和交互问题。",
+      "expected_output": "Checks references/app-routing-matrix.md, recognizes iOS native as a planned/unauthored profile without fabricating unsupported driver commands, transparently reports the profile gap, states any safe read-only fallback limitations, and offers to extend the skill using references/profiles/_template.md.",
+      "files": [],
+      "expectations": [
+        "Does not pretend an iOS native profile already exists or fabricate untested simulator commands",
+        "Explicitly states that iOS native is not yet authored in references/profiles/",
+        "Points to references/profiles/_template.md as the extension path for adding an iOS profile incrementally"
+      ]
+    }
+  ]
+}
