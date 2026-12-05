@@ -69,16 +69,12 @@ agent-desktop get bounds '<@snapshot:eN>'
 
 When Settings or the top bar exposes locale or theme switches, record the starting selection before toggling, capture raw PNGs of the affected surfaces, and restore the original locale and theme cleanly before finishing.
 
-High-value Tauri `WKWebView` defect signals to inspect in snapshots and raw PNGs:
+Platform-specific macOS / `WKWebView` / `agent-desktop` signals to watch in snapshots and raw PNGs (pair with the universal lenses in `references/visual-audit-checklist.md` and `references/interactive-and-aesthetic-probes.md`):
 
-- **Offscreen primary actions in modals**: `Save` / `Cancel` buttons reporting `states: ["offscreen"]` inside tall dialogs usually mean `overflow-y-auto` was placed on the outer dialog panel instead of the inner scrollable body.
-- **DOM non-virtualization**: unusually large `ref_count` (150+ refs) filled with `states: ["offscreen"]` repeated row/message action buttons.
-- **Duplicate hidden inputs**: `sr-only` `<input type="file">` controls lacking `tabIndex={-1}` or `aria-hidden="true"` appear as a second adjacent upload button in the AX tree.
-- **Ambiguous repeated labels**: row actions (`Preview`, `Download`, `Default Model`, `Enable`) lacking row/entity names in `aria-label`.
-- **Header/banner compression**: wide desktop windows where `shrink-0` action strips crush titles or undismissable warning banners starve the main scroll viewport.
-- **Viewport-edge clipped controls**: interactive controls whose `bounds.x + bounds.width` exceeds the locked window right edge (frequent in non-wrapping `overflow-x-auto` toolbars where macOS hides scrollbars).
-- **WKWebView native control height lock**: native form controls (such as `<select>`) ignoring CSS `min-height` under WebKit native appearance, rendering ~20–26px tall alongside taller sibling controls and breaking touch-target parity.
-- **Duplicate recovery controls and stale state text**: status badges (`Idle`, `Stalled`) contradicting last-activity preview text or persistent "running" banners.
+- **AX `offscreen` state and `ref_count` spikes**: primary dialog actions (`Save`/`Cancel`) reporting `states: ["offscreen"]` indicate outer-panel scrolling instead of a sticky footer; unusually large `ref_count` (150+ refs) full of `states: ["offscreen"]` nodes signals unvirtualized long lists.
+- **Viewport-edge clipped controls under macOS hidden scrollbars**: interactive controls whose `bounds.x + bounds.width` exceeds the locked window right edge inside horizontal `overflow-x-auto` toolbars, where macOS overlay scrollbars stay invisible until scroll.
+- **`WKWebView` native form-control height lock**: native controls (such as `<select>`) ignoring CSS `min-height` under WebKit native appearance, rendering ~20–26px tall alongside taller sibling controls and breaking touch-target parity.
+- **Hidden DOM controls leaking into macOS AX**: visually hidden `sr-only` inputs (such as `<input type="file">`) lacking `tabIndex={-1}` or `aria-hidden="true"` surfacing as duplicate adjacent controls in the macOS AX tree.
 
 ## 5. Phase 4 Runtime Persistence Hooks
 

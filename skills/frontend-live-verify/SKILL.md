@@ -37,22 +37,22 @@ Read `references/prerequisite-skills.md` and run the selected profile's prefligh
 2. **First-invocation skill version update**: once per session on first use, update only the already-installed skill(s) actually invoked in this run (`frontend-live-verify` itself plus the active profile's prerequisite skill(s), and `screenshot` only when single-screen fallback is invoked) to their latest version, matching each skill's install scope (`skills-lock` project/global vs CLI-managed) and skipping local dev checkouts. If any invoked skill changed on disk, re-read its updated `SKILL.md` (and active profile if `frontend-live-verify` changed) before continuing; if offline or timed out, log a warning and continue with the installed version.
 3. **Driver version, OS permissions, and target handle lock**: verify driver CLI version, required OS permissions (for example macOS Accessibility and Screen Recording—if missing, stop and give the exact System Settings path; never bypass or spoof OS permission checks), and exact target handle lock (window ID, PID, or reachable non-production URL) so multi-process or sidecar bundles do not cause ambiguous-target failures.
 
-### Phase 2 — Scope Recent UI Changes and Map Safe Surfaces
+### Phase 2 — Scope Changes and Derive Live Verification Map
 
-Read `references/change-scoping.md` to choose `change-focused` vs `full-app` mode and construct the verification plan before clicking anything:
+Read `references/change-scoping.md` to choose `change-focused` vs `full-app` mode and derive a target-specific verification map before clicking anything:
 
 1. **In `change-focused` mode**: discover recent UI changes in priority order (user-named feature/range, then uncommitted plus branch diff, then recent UI commits or feature plans), build an executable `CHG-NNN` checklist covering every direct UI change plus its 1-hop coupled regression surfaces, and explicitly account for any non-UI or unreachable changes so zero edits are silently skipped.
-2. **In `full-app` mode**: take an initial structural snapshot and enumerate the primary safe views, tabs, drawers, and modals.
-3. **Load project visual baseline**: check the repository for frontend design rules, theme tokens, brand skill guidance, or user-supplied before/after screenshots and reference prototypes so Phase 3 judges visuals against project standards rather than ad-hoc taste.
-4. **Explicit exclusions (both modes)**: never click controls that delete data, close user tabs, reset identity, clear history, submit payments, send real messages/emails, overwrite credentials, or flip irreversible host policies.
+2. **In `full-app` mode**: take an initial structural snapshot and enumerate the primary safe views, routes, tabs, drawers, and modals.
+3. **Derive live primitives and state axes (both modes)**: inventory the **interaction primitives** actually rendered on the target (inputs, filters/tables, forms/wizards, overlays, mode switches, embedded canvases) and the **reversible state axes** it exposes (viewport bounds, locale, theme, empty/query/offline states, collapsible bars) so Phase 3 tests what this app actually has rather than forcing a fixed feature checklist.
+4. **Load project visual baseline and enforce exclusions**: load repository design rules, theme tokens, brand guidance, or user-supplied prototypes/screenshots as the Phase 3 bar; never click controls that delete data, close user tabs, reset identity, clear history, submit payments, send real messages/emails, overwrite credentials, or flip irreversible host policies.
 
-### Phase 3 — Structural, Interactive Probe, and Visual Quality Audit
+### Phase 3 — Surface-Derived Probing and Visual Audit (6 Orthogonal Lenses)
 
-Read `references/interactive-and-aesthetic-probes.md` and `references/visual-audit-checklist.md` to inspect each target on the Phase 2 checklist across three complementary layers:
+Read `references/interactive-and-aesthetic-probes.md` and `references/visual-audit-checklist.md` to interrogate every Phase 2 target across three complementary layers using the six orthogonal failure lenses (treating all listed examples as non-exhaustive cross-domain seeds):
 
-1. **Structural layer:** capture the accessibility or DOM snapshot. Verify each `CHG-NNN` expectation and record ref count, offscreen primary actions (such as non-sticky Save buttons), duplicate or mis-enabled controls, repeated ambiguous labels, error banners, and status-vs-text contradictions (without mistaking sparse Canvas, WebGL, or terminal subtrees for missing UI).
-2. **Safe reversible interactive and state probes:** test real input triggers (`/`, `@`, search/filter, bounded extreme-value strings), popover/modal stacking, scroll-through, and keyboard `Tab`/focus-trap/focus-return lifecycles without pressing Submit/Enter, plus reversible narrow-window resize, i18n locale toggle, and dark/light theme parity where supported.
-3. **Visual quality audit:** capture raw unannotated screenshots (stored in the OS temp directory) of changed views, modals, and popovers; evaluate against the Phase 2 visual baseline—covering WCAG AA contrast, typography hierarchy, media/SVG health, viewport ratio and composer ergonomics, dynamic/loading/motion states, Canvas/terminal redraw legibility, and optional before/after or prototype comparison.
+1. **Structural layer:** capture the accessibility or DOM snapshot with element bounds where supported. Verify each `CHG-NNN` expectation and inspect layout bounds, offscreen actions, focusability, accessible labels, and status coherence (without mistaking sparse Canvas, WebGL, or terminal subtrees for missing UI).
+2. **Surface-derived behavioral and state probes:** exercise safe reversible probes derived from Phase 2's actual interaction primitives and state axes (trigger feedback, overlay stacking and scroll-through, mode round-trips, keyboard focus traps, bounded extreme/placeholder inputs, narrow/locale/theme/compound worst-case states) without submitting or mutating, and run the **Anti-Premature-Stop check** before leaving Phase 3.
+3. **Visual quality audit:** capture raw unannotated screenshots (stored in the OS temp directory) across visited routes, modals, and popovers; evaluate against the Phase 2 visual baseline across viewport ratio, geometry/overlay collision, WCAG AA contrast (including alpha compositing and dynamic colors), typography/media/SVG parity, visual hierarchy and restraint, and black-box surface legibility.
 
 ### Phase 4 — Mandatory Truth-Verification Gate
 
@@ -67,7 +67,7 @@ Read `references/truth-verification-gate.md` and adjudicate every `CHG-NNN` outc
 
 1. Clear all temporary input drafts, restore original window dimensions, locale, and theme, close every modal/drawer/popover opened during Phase 3 (using scoped dialog close targets), and return to the starting view.
 2. Read `references/report-template.md` and deliver the final report directly in chat (do not write files unless the user explicitly asks to save the report).
-3. Include the Change Verification Matrix (for `change-focused` runs), Confirmed Bugs, UX / Visual Ergonomics & Accessibility (with companion skill handoff notes when structural redesign is warranted), Rejected Candidates / Legacy Data, and Needs Manual Verification.
+3. Include the Summary (with `Visual Baseline & Matrix` and `Driver, Skills & Permissions`), Change Verification Matrix (for `change-focused` runs), Confirmed Bugs, UX / Visual Ergonomics & Accessibility (with companion skill handoff notes when structural redesign is warranted), Rejected Candidates / Legacy Data, and Needs Manual Verification.
 
 ## Concise Worked Example
 
@@ -86,8 +86,8 @@ Expected run behavior:
 - `references/profiles/tauri-macos.md` — Wave 1 operational playbook for macOS Tauri v2 (`WKWebView`) desktop bundles with optional sidecars. Load in Phase 0 when targeting Tauri on macOS.
 - `references/profiles/web-pwa.md` — Wave 1 operational playbook for Web and Mobile PWA targets via `playwright-cli`. Load in Phase 0 when targeting browser/PWA apps.
 - `references/profiles/_template.md` — extension template for authoring future platform profiles (Electron, Windows/Linux desktop, iOS/Android). Reference only when an unsupported platform is encountered or extended.
-- `references/change-scoping.md` — dual-mode selection (`change-focused` vs `full-app`), ordered git/feature change discovery, `CHG-NNN` + 1-hop regression mapping, and coverage accounting. Load in Phase 2.
-- `references/interactive-and-aesthetic-probes.md` — safe reversible input, overlay-stacking, keyboard-focus, narrow-window resize, locale, and theme probes, anti-damage/restoration contract, and companion skill handoff matrix. Load in Phase 3 for live interaction and state probing.
-- `references/visual-audit-checklist.md` — objective visual quality rubric covering project design-baseline discovery, WCAG AA contrast, typography, media/SVG health, layout ergonomics, dynamic/motion states, Canvas/WebGL/terminal black-box surfaces, and optional before/after or prototype visual comparison. Load in Phase 3 for visual inspection.
+- `references/change-scoping.md` — dual-mode selection (`change-focused` vs `full-app`), ordered git/feature discovery, live interaction-primitive and state-axis derivation, `CHG-NNN` + 1-hop regression mapping, and coverage accounting. Load in Phase 2.
+- `references/interactive-and-aesthetic-probes.md` — surface-derived behavioral, focus, and state-axis probing (Lenses 2–4 with cross-domain non-exhaustive seeds), anti-premature-stop check, anti-damage/restoration contract, and companion skill handoff matrix. Load in Phase 3 for live behavioral probing.
+- `references/visual-audit-checklist.md` — baseline-anchored visual and structural lenses (Lenses 1, 3/5, and 6: geometry/containment/overlay collision, WCAG AA alpha-composited contrast, typography/media/i18n/theme parity, visual restraint, black-box Canvas/terminal surfaces, and prototype comparison). Load in Phase 3 for visual inspection.
 - `references/truth-verification-gate.md` — four-gate false-positive elimination protocol and severity rubric. Load in Phase 4.
 - `references/report-template.md` — mandatory output contract (Change Verification Matrix plus four graded sections) for Phase 5 delivery. Load in Phase 5.

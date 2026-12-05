@@ -77,7 +77,7 @@ playwright-cli --raw eval '() => JSON.stringify([...document.querySelectorAll("a
 # Non-backdrop floating-control collision probe (fixed/sticky/absolute panels overlapping visible headings or content; verify hits on raw PNG)
 playwright-cli --raw eval '() => { const hits = []; const floaters = [...document.querySelectorAll("*")].filter(el => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return (s.position === "fixed" || s.position === "sticky" || s.position === "absolute") && s.visibility !== "hidden" && Number(s.opacity) > 0 && r.width > 0 && r.height > 0 && r.width < innerWidth * 0.9 && r.height < innerHeight * 0.9; }); const targets = [...document.querySelectorAll("h1, h2, h3, [role=heading], main p, main article")].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0; }); for (const f of floaters) { const fr = f.getBoundingClientRect(); for (const t of targets) { if (f.contains(t) || t.contains(f)) continue; const tr = t.getBoundingClientRect(); const ox = Math.max(0, Math.min(fr.right, tr.right) - Math.max(fr.left, tr.left)); const oy = Math.max(0, Math.min(fr.bottom, tr.bottom) - Math.max(fr.top, tr.top)); if (ox * oy > 64) hits.push({floater: (f.getAttribute("aria-label") || f.tagName).slice(0, 30), target: (t.textContent || "").trim().slice(0, 40), area: Math.round(ox * oy)}); } } return JSON.stringify(hits.slice(0, 20)); }'
 
-# Inspect computed font/color values and container size on a specific ref (composite rgba backgrounds over opaque ancestors for WCAG AA)
+# Inspect computed font/color/contrast values on primary text, muted, and surface refs (always sample when checking dark/light theme parity or design prototypes; composite rgba backgrounds over opaque ancestors for WCAG AA)
 playwright-cli --raw eval "el => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return JSON.stringify({color: s.color, bg: s.backgroundColor, font: s.fontFamily, size: s.fontSize, w: Math.round(r.width), h: Math.round(r.height)}); }" <ref>
 
 # Capture layout-shift entries (CLS) observed during load when supported
@@ -87,12 +87,11 @@ playwright-cli --raw eval "JSON.stringify(performance.getEntriesByType('layout-s
 playwright-cli close
 ```
 
-High-value Web/PWA signals to inspect:
+Platform-specific browser / PWA signals to inspect (pair with the universal lenses in `references/visual-audit-checklist.md` and `references/interactive-and-aesthetic-probes.md`):
 
-- **Runtime console and network hygiene**: uncaught JS exceptions, React hydration warnings, 4xx/5xx asset or API failures, and CSP violations.
-- **Responsive and touch layout**: reuse baseline overflow, contrast, and `<44px` touch-target probes on every visited route and opened drawer/modal (not only the landing screen), checking horizontal overflow (`scrollWidth > clientWidth`) at 390px mobile width, clipped headers, non-backdrop floating controls overlapping content, and unreachable offscreen modal footers.
-- **PWA integrity (when manifest/SW exist)**: valid `manifest.webmanifest`, clean Service Worker registration, and sane offline/empty/disconnected banners without broken-image placeholders.
-- **Accessibility semantics**: duplicate `aria-label` values across list rows, unhidden decorative inputs, broken focus traps inside modals, and unlabeled icon-only buttons.
+- **Runtime console, network, and CSP hygiene**: uncaught JS exceptions, framework hydration warnings, 4xx/5xx asset or API failures, and Content-Security-Policy violations.
+- **Per-route and per-overlay DOM geometry and contrast sweeps**: reuse the overflow, visible-image decode, `<44px` touch-target, floating-control `DOMRect` collision, and computed style/contrast (`getComputedStyle` with `rgba` alpha compositing and inline/dynamic colors) `eval` snippets above on every visited route and opened drawer/modal (not only the landing view).
+- **PWA lifecycle parity (when manifest/SW exist)**: valid `manifest.webmanifest`, clean Service Worker registration, and intact offline/disconnected banners without broken-image placeholders.
 
 ## 5. Phase 4 Runtime Persistence Hooks
 

@@ -1,6 +1,6 @@
-# Change-Focused Verification Scoping
+# Change Scoping and Live Surface Derivation
 
-Load this file in Phase 2 to determine whether the run uses `change-focused` mode or `full-app` mode and to convert recent feature or UI changes into an executable, leak-proof verification checklist.
+Load this file in Phase 2 to choose `change-focused` vs `full-app` mode, derive what this specific application actually renders, and produce a leak-proof verification map before clicking anything.
 
 ## 1. Dual-Mode Selection (Auto Change-Focused Default)
 
@@ -21,16 +21,24 @@ Discover changed files strictly in priority order and stop widening once a clear
 
 Filter for frontend-implicated paths: UI components, pages/views, routes, modals/drawers, stylesheets/tokens, client stores/transports, i18n locale catalogs, and desktop shell or PWA wrapper configs.
 
-## 3. Mapping Changes to an Executable Checklist (`CHG-NNN`)
+## 3. Live Surface Derivation (Primitives & State Axes)
+
+In **both** `change-focused` and `full-app` modes, derive Phase 3 probes from what the running application actually renders rather than forcing a static product checklist:
+
+1. **Inventory rendered interaction primitives**: inspect the initial structural snapshot, routes/navigation, and changed components to list every interactive primitive present in scope (for example: text/search/command inputs, filterable/sortable tables or lists, bulk-selection toolbars, multi-step forms/wizards, popovers/drawers/modals, view/mode toggles, or embedded canvases/terminals/media). Probe what exists on this target; never force checks for absent patterns.
+2. **Inventory reversible state axes**: record every non-destructive environment or layout dimension exposed by this app (narrow/`minWidth` or mobile viewport, i18n locale switch, dark/light theme, empty/loading/offline or query-parameter states, collapsible banners/panels/toolbars) and schedule at least one **compound worst-case** combination when multiple axes apply.
+3. **Interrogate via orthogonal lenses**: pair each inventoried primitive and state axis with the six failure lenses in `references/interactive-and-aesthetic-probes.md` and `references/visual-audit-checklist.md` to generate concrete, target-specific verification hypotheses.
+
+## 4. Mapping Changes to an Executable Checklist (`CHG-NNN`)
 
 Group related file edits into concrete user-facing verification items (`CHG-001`, `CHG-002`, ...) before running Phase 3. Each item records:
 
 - **Changed files / feature**: exact paths or feature title.
-- **Direct target surface & entry trigger**: which screen, tab, drawer, modal, or control renders the change and how to reach it safely.
+- **Direct target surface, entry trigger & primitives**: which screen, route, tab, drawer, modal, or interaction primitive renders the change and how to reach it safely.
 - **Expected live behavior**: visible copy, layout, state badge, disabled guard, or interaction outcome that proves the change works.
-- **1-hop coupled regression surfaces**: adjacent surfaces directly connected to the change that must also be checked—such as the parent toolbar/button that opens a modified modal, Escape/backdrop dismissal after editing a dialog, sibling tabs or status cards reading the same store slice, or locale parity when switching labels.
+- **1-hop coupled regression surfaces**: adjacent surfaces directly connected to the change that must also be checked—such as the parent toolbar/button that opens a modified modal, `Escape`/backdrop dismissal after editing a dialog, sibling tabs or status cards reading the same store slice, or locale/viewport parity when labels or layout change.
 
-## 4. Coverage Accounting and Leak Prevention
+## 5. Coverage Accounting and Leak Prevention
 
 Every changed item discovered in §2 must land in one explicit bucket—never silently drop a modified file:
 
@@ -39,7 +47,7 @@ Every changed item discovered in §2 must land in one explicit bucket—never si
 - **Backend / Non-UI Change**: if a diff file has no direct rendered UI surface, check whether it affects an observable UI contract (such as an error badge, milestone string, or API payload rendered on screen). If it has no live visual trigger, mark it `Non-UI (Skipped with reason)` in the Change Verification Matrix.
 - **Unreachable / Mutating-Only Trigger**: if verifying a UI change requires destructive deletion, real payment submission, or an OS-native dialog that headless read-only runs cannot trigger safely, mark it `Needs Manual` and list the exact manual verification step under Section D of the report.
 
-## 5. Per-Change Verdict Codes
+## 6. Per-Change Verdict Codes
 
 After Phase 4 truth verification, assign every `CHG-NNN` row one status:
 

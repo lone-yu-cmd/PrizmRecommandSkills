@@ -130,6 +130,19 @@
         "Uses harmless read-only placeholder query parameters (e.g., ?page=999 or ?token=verify-probe) on the non-production URL to render parameter-driven UI states without clicking Submit",
         "Runs a bounded Phase 4 sibling-pattern sweep strictly for live-confirmed systemic frontend patterns (folding observed and source-matched sites into the same VER-NNN) without expanding into an open-ended static business-logic audit (product-bug-audit)"
       ]
+    },
+    {
+      "id": 11,
+      "prompt": "我本地 http://127.0.0.1:4173 跑了一个企业级后台 SaaS（完全没有聊天输入框，核心页面是带多条件筛选/排序的数据表格、勾选行后底部浮起的批量操作条、侧滑详情抽屉，以及一个三步创建向导表单，支持中英文和深浅色切换）。帮我做一次完整的只读实机 UI/UX 验收，别点最终提交或删除，验完把筛选和视图状态恢复干净。",
+      "expected_output": "Classifies Web/PWA shape (references/profiles/web-pwa.md) and selects full-app mode; in Phase 2 (references/change-scoping.md §3) explicitly inventories this app's actual rendered interaction primitives (multi-filter/sortable data table, floating bulk-selection toolbar, slide-over detail drawer, three-step creation wizard) and reversible state axes (desktop + 390px mobile, zh/en locale, dark/light theme, floating bulk bar) instead of forcing irrelevant chat-composer probes such as `/` or `@`; derives concrete read-only probes tailored to those primitives (filter/sort and drawer round-trip continuity, wizard step navigation/back draft preservation without submitting, floating bulk-bar DOMRect collision and touch targets, drawer focus trap and scroll-through, compound narrow+expanded-locale+floating-bar stress); runs an explicit Anti-Premature-Stop check before leaving Phase 3 to verify app-specific high-frequency flows beyond illustrative seeds; adjudicates findings through Phase 4 Truth-Verification Gate (with bounded sibling-pattern sweep for live-confirmed systemic patterns); restores filters, wizard, viewport, locale, and theme cleanly, closes the browser session, and outputs the 4-section graded report.",
+      "files": [],
+      "expectations": [
+        "Inventories this app's actual rendered interaction primitives (filterable/sortable data table, floating bulk-selection bar, detail drawer, 3-step wizard) and reversible state axes in Phase 2 instead of forcing irrelevant chat-composer checks like `/` or `@`",
+        "Derives concrete safe read-only probes tailored to those primitives (filter/sort round-trip, wizard step forward/back without submitting, floating bulk-bar overlay collision, detail drawer focus trap and scroll-through)",
+        "Applies visual and behavioral lenses across every visited view and opened drawer/wizard step, including compound worst-case stress (narrow viewport + expanded locale + visible floating bulk bar), alpha-composited contrast, and full-page <44px touch-target bounds",
+        "Performs an explicit Anti-Premature-Stop check before leaving Phase 3 to ensure app-specific primary flows outside illustrative seeds were verified",
+        "Verifies findings via Phase 4 Truth-Verification Gate (file:line + bounded sibling-pattern sweep for live-confirmed systemic patterns), restores filters/state/viewport/locale/theme cleanly, closes playwright-cli, and outputs the 4-section report"
+      ]
     }
   ]
 }

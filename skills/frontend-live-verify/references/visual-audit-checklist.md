@@ -1,46 +1,41 @@
-# Visual Quality Audit Checklist
+# Visual and Structural Audit Lenses
 
-Load this reference in Phase 3 alongside `references/interactive-and-aesthetic-probes.md` to evaluate raw unannotated screenshots, computed styles, and rendered visual polish against objective, cross-project criteria.
+Load this reference in Phase 3 alongside `references/interactive-and-aesthetic-probes.md` to evaluate raw unannotated screenshots, driver-reported bounds/boxes, and rendered polish against the project's own baseline. Examples in parentheses are **non-exhaustive cross-domain seeds**—derive exact checks from the target UI's actual layout and controls.
 
 ## 1. Project Visual Baseline Discovery
 
-Establish the target project's own visual standard before judging aesthetics, so findings stay objective rather than imposing an unrelated house style:
+Establish the target project's own visual standard before judging aesthetics so findings stay objective rather than imposing an unrelated house style:
 
 1. Check the repository for frontend design rules, design-system tokens/CSS variables, brand skills, or component style guides (for example `AGENTS.md`, theme token files, or `.prizmkit/rules/frontend-rules.md`).
-2. When the user supplies a reference design prototype or pre-change baseline screenshots, record them as the comparison bar (see §8).
+2. When the user supplies a reference design prototype or pre-change baseline screenshots, record them as the comparison bar (see §6).
 3. When no house design guide exists, fall back to neutral web/desktop usability and WCAG AA baselines without fabricating brand preferences.
 
-## 2. Color, WCAG Contrast, and Theme Parity
+## 2. Lens 1 — Geometry, Containment & Overlay Clearance
 
-- **WCAG AA contrast**: verify normal body text meets `>= 4.5:1` and large text (`>= 18pt` or `14pt` bold) plus interactive control borders, icons, and focus rings meet `>= 3:1` against their immediate surface; confirm exact ratios from resolved CSS tokens or computed values in Phase 4, compositing `rgba`/semi-transparent backgrounds over their opaque ancestor surface and covering inline or data-driven dynamic colors as well as theme tokens.
-- **Dark and light theme parity**: when the app supports theme switching, verify both themes maintain distinct surface elevation, readable secondary/muted copy, clear disabled/warning/error states, and non-inverted media or QR codes (light quiet-zone behind dark modules).
+Ask: *Across every visited route, opened overlay, and narrow/compound viewport, do primary content areas and controls stay unstarved, unclipped, aligned, and free of collisions?*
 
-## 3. Typography, Hierarchy, and Content Wrapping
+- **Per-route and per-overlay probe reuse**: run baseline layout, overflow, WCAG contrast (including `rgba` alpha compositing and inline/dynamic colors), collision, and control-height checks across **every** visited route and **every** opened modal or drawer—never sample only the landing screen.
+- **Core viewport ratio**: flag stacked headers, toolbars, or persistent banners when chrome consumes roughly half or more of a standard viewport and starves the primary content stream.
+- **Proportional control geometry & alignment**: flag auxiliary controls squeezing core inputs or data views (rather than integrating cleanly inside a unified container), sibling strips crushing titles/headings, and non-sticky modal/drawer footers pushing primary actions offscreen *(non-exhaustive seeds: embedded vs side-squeezed input toolbars, multi-row filter headers, unpinned Save/Apply footers)*.
+- **Bounds, clipping, collision & touch-target integrity**: check narrow/`minWidth` desktop and mobile (`390px`) viewports for horizontal overflow (`scrollWidth > clientWidth`), clipped sticky/bulk/tool bars, non-backdrop floating controls (`fixed`/`sticky`/`absolute` toolbars, FABs, minimaps, floating selection bars) colliding with underlying headings, badges, or first-row content, safe-area clipping, and undersized touch targets below `44x44px`. Verify edge clipping, overlay collisions, and control heights against driver-reported element bounds/boxes when available rather than relying on visual glance alone.
 
-- **Visual hierarchy**: confirm headings, body text, metadata, and monospace code/terminal blocks separate cleanly by scale, weight, and line height rather than collapsing into uniform text walls.
-- **Font loading and alignment**: check for failed web-font loads, jarring FOUT/FOUC fallback jumps, and misaligned counters, timestamps, or tables missing `tabular-nums`.
-- **CJK-Latin and truncation behavior**: inspect mixed Chinese/English lines for awkward mid-word splits, colliding badges, clipped descenders, or missing/unhelpful ellipsis on single-line labels.
+## 3. Lens 3 & Lens 5 — Contrast, Typography, Media & Multi-Environment Parity
 
-## 4. Media, Icons, and SVG Visual Health
+Ask: *Do color contrast, typography, media/SVGs, and semantic labels stay legible and consistent across themes, locales, and screen densities?*
 
-- **Image integrity**: flag broken images (`naturalWidth === 0`), missing alt/fallback placeholders, distorted aspect ratios, or blurry 1x raster assets rendered on HiDPI/Retina displays.
-- **Icon and SVG consistency**: flag clipped SVG `viewBox` edges, inconsistent icon stroke weights or optical sizes inside the same toolbar, and icons misaligned vertically with adjacent text.
+- **WCAG AA contrast (alpha-composited & dynamic)**: verify normal body text meets `>= 4.5:1` and large text (`>= 18pt` or `14pt` bold) plus interactive control borders, icons, and focus rings meet `>= 3:1` against their immediate surface; confirm exact ratios from resolved CSS tokens or computed values in Phase 4, compositing `rgba`/semi-transparent backgrounds over their opaque ancestor surface and covering inline or data-driven dynamic colors as well as theme tokens.
+- **Theme & i18n parity**: across dark/light themes, verify distinct surface elevation, readable muted/disabled/warning/error states, and non-inverted media or QR quiet-zones. Across locales (where copy often grows 30%–80%), check for wrapped button labels breaking bar height, clipped pills, untranslated leaks, and vertical viewport starvation under compound narrow-window or banner states.
+- **Typography, media & SVG health**: verify clean heading/body/metadata/code hierarchy, web-font loading without jarring FOUT/FOUC, `tabular-nums` alignment on counters/timestamps/tables, graceful CJK-Latin wrapping/truncation, intact images (`naturalWidth > 0` after decode guard, no aspect distortion or blurry 1x raster assets on HiDPI), and unclipped, optically consistent SVGs/icons.
+- **Accessible naming hygiene**: flag repeated ambiguous row/card action labels lacking entity context in `aria-label`, unlabeled icon-only buttons, and hidden native inputs leaking duplicate controls into the accessibility tree.
 
-## 5. Layout, Responsive, and Ergonomics
+## 4. Lens 6 — Visual Hierarchy, Restraint & State Coherence
 
-- **Core workspace viewport ratio**: flag stacked headers, toolbars, undismissable banners, and multi-row composer strips when chrome consumes roughly half or more of a standard desktop viewport and starves the primary content stream.
-- **Unified composer and control geometry**: check whether auxiliary input controls (mention, slash, attachment, voice) sit outside the input box and squeeze the text area narrow, instead of integrating cleanly inside a unified composer container with comfortable typing width and proportional spacing.
-- **Visual hierarchy and surface restraint**: flag border-on-border clutter (every control wrapped in identical heavy boxes), competing solid primary buttons on one screen, awkward dead space inside cards/drawers, or internal system jargon leaking into user chrome (raw sequence numbers, UUIDs, unlocalized runtime errors).
-- **Alignment, sticky footers, and state coherence**: flag titles crushed on wide screens by `shrink-0` sibling strips, non-sticky modal footers pushing `Save` offscreen, duplicate recovery buttons, and status badges contradicting adjacent preview text or banners.
-- **Responsive, narrow-window, and overlay-collision integrity**: reuse baseline layout, contrast, touch-target, and overflow checks across every visited route and every opened modal or drawer rather than sampling only the landing screen. Check desktop narrow/`minWidth` bounds and mobile (`390px`) viewports for horizontal overflow (`scrollWidth > clientWidth`), clipped sticky bars, non-backdrop floating controls (`fixed`/`sticky`/`absolute` toolbars, FABs, minimaps) colliding with underlying headings, badges, or first-row content, safe-area clipping, and undersized touch targets below `44x44px`; verify viewport-edge clipping, overlay collisions, and control heights against driver-reported element bounds/boxes when available rather than relying on visual glance alone.
-- **i18n text-expansion tolerance**: when switching locales (for example Chinese to English, where labels often grow 30%–80%), check for wrapped button labels breaking toolbar height, clipped pills, untranslated mixed-language strings, and vertical viewport starvation when combined with narrow window bounds or visible banners.
+Ask: *Does the rendered UI establish clear visual hierarchy and surface restraint matching the project's baseline, speak truthfully in user language, and handle non-happy paths cleanly?*
 
-## 6. Dynamic, Loading, and Motion States
+- **Baseline fit, visual hierarchy & surface restraint**: verify clear visual hierarchy separating primary content, controls, and metadata; flag border-on-border clutter, competing solid primary buttons on one screen, awkward dead space inside cards/drawers, duplicate actions, status badges contradicting adjacent preview text or banners, and internal system jargon leaking into user chrome *(non-exhaustive seeds: raw UUIDs, internal sequence numbers, unlocalized runtime errors, raw Markdown or JSON slices)*.
+- **Non-happy-path & motion stability**: verify clear empty, loading/skeleton, offline/disconnected, and error-recovery visuals; flag jarring layout shifts (CLS) on async mounts; check `prefers-reduced-motion` emulation (where supported) so reduced-motion suppresses decorative loops without hiding state.
 
-- **Non-happy-path visuals**: inspect empty, loading/skeleton, offline/disconnected, and error-recovery states where safely observable so users see clear guidance rather than blank boxes or unstyled fallback strings.
-- **Motion and layout stability**: flag jarring layout shifts (CLS) when asynchronous headers/banners mount, and check `prefers-reduced-motion` emulation (where supported) so reduced-motion mode suppresses decorative loops without freezing core transitions or hiding state.
-
-## 7. Non-DOM Black-Box Surfaces (Canvas, WebGL, Terminal, Charts)
+## 5. Non-DOM Black-Box Surfaces (Canvas, WebGL, Terminal, Charts)
 
 Surfaces rendered inside `<canvas>`, WebGL, `xterm.js` terminals, charts, or custom rich-text editors intentionally expose sparse or empty accessibility/DOM subtrees. Never report "empty AX tree" as a defect solely from missing child refs. Instead verify:
 
@@ -48,7 +43,7 @@ Surfaces rendered inside `<canvas>`, WebGL, `xterm.js` terminals, charts, or cus
 2. **Resize redraw fidelity**: resizing the window or viewport redraws the canvas/terminal cleanly without cropped glyphs, stale ghost lines, or overlapping text.
 3. **Raw PNG legibility**: judge contrast, font clarity, and scroll-boundary clipping directly from a raw unannotated screenshot, then confirm resize/render hooks in Phase 4 source code.
 
-## 8. Optional Before/After and Design-Prototype Comparison
+## 6. Optional Before/After and Design-Prototype Comparison
 
 When the user provides pre-change screenshots or a reference design prototype in `change-focused` mode:
 
