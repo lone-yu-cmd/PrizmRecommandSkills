@@ -59,7 +59,7 @@ Read `references/interactive-and-aesthetic-probes.md` and `references/visual-aud
 Read `references/truth-verification-gate.md` and adjudicate every `CHG-NNN` outcome, interactive finding, and visual critique from Phase 3 before writing the report:
 
 1. **Raw-image check:** verify visual, Canvas/terminal redraw, and before/after or prototype claims on clean unannotated captures at matching viewports.
-2. **Source-code check:** open the exact UI component, style/token definition, i18n catalog, or backend handler (`file:line`) to confirm contrast ratios, focus/stacking logic, and root cause while ruling out hover/focus side effects.
+2. **Source-code check:** open the exact UI component, style/token definition, i18n catalog, or backend handler (`file:line`) to confirm contrast ratios, focus/stacking logic, and root cause while ruling out hover/focus side effects; when a live finding confirms a systemic pattern, run one bounded sibling-pattern sweep and fold matching sites into the same `VER-NNN`.
 3. **Persistence freshness check:** read local storage or databases strictly read-only to confirm whether displayed anomalies came from the current build or from stale pre-fix rows.
 4. **Convention check:** verify against project design rules and OS-native behavior (such as macOS overlay scrollbars or intentional policy toggles) before classifying a finding.
 

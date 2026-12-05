@@ -117,6 +117,19 @@
         "Does not silently upgrade global CLI binaries (npm install -g / brew upgrade) or suppress skills.sh audit warnings with --bypass-audit, and degrades safely with a warning on offline/timeout",
         "Records invoked skill update status under Driver, Skills & Permissions in references/report-template.md"
       ]
+    },
+    {
+      "id": 10,
+      "prompt": "我本地起了一个多页面 SaaS Web 应用在 http://127.0.0.1:4173，之前每次实机验完首页修掉一批问题，二轮复测又在次级路由、抽屉里、画布悬浮工具栏压字、半透明卡片低对比度和带 ?page=999 / ?token= 边界页冒出同类漏网问题；而且弹窗里懒加载图经常刚点开就被误报成破图。帮我按 frontend-live-verify 规划这次只读实机验收，尽量一次把同类模式和边界都扫干净，但别把范围扩成全仓静态业务代码审计，也别点任何提交按钮。",
+      "expected_output": "Routes to references/profiles/web-pwa.md plus references/visual-audit-checklist.md, references/interactive-and-aesthetic-probes.md, and references/truth-verification-gate.md; reuses baseline DOM/visual probes (overflow, alpha-composited WCAG contrast including inline/dynamic colors, full-page <44px touch-target sweep at 390px, console/requests) across EVERY visited route and opened drawer/modal instead of sampling only the landing screen; runs the non-backdrop floating-control DOMRect collision probe and confirms hits on raw unannotated PNGs; waits with a bounded (<=2s) visible-image complete/decode() guard before reporting broken images and filters unscrolled lazy images as false positives; uses harmless read-only placeholder query params (such as ?page=999 or ?token=verify-probe) on the non-production URL without submitting forms; and in Phase 4 Gate 2 runs a bounded sibling-pattern sweep anchored strictly to live-confirmed systemic patterns (labeling observed vs source-matched sites inside the same VER-NNN) while refusing to expand into an open-ended static business-logic audit (product-bug-audit).",
+      "files": [],
+      "expectations": [
+        "Reuses baseline overflow, alpha-composited contrast (including dynamic inline colors), and full-page <44px touch-target probes across every visited route and opened drawer/modal rather than sampling only the landing page",
+        "Checks non-backdrop fixed/sticky/absolute floating controls for DOMRect collisions over underlying headings or content and confirms hits on raw unannotated PNG screenshots",
+        "Applies a bounded (<=2s) visible-image decode/complete wait before broken-image reporting or PNG capture and filters unscrolled lazy images as known false positives",
+        "Uses harmless read-only placeholder query parameters (e.g., ?page=999 or ?token=verify-probe) on the non-production URL to render parameter-driven UI states without clicking Submit",
+        "Runs a bounded Phase 4 sibling-pattern sweep strictly for live-confirmed systemic frontend patterns (folding observed and source-matched sites into the same VER-NNN) without expanding into an open-ended static business-logic audit (product-bug-audit)"
+      ]
     }
   ]
 }

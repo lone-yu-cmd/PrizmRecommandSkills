@@ -12,7 +12,7 @@ Establish the target project's own visual standard before judging aesthetics, so
 
 ## 2. Color, WCAG Contrast, and Theme Parity
 
-- **WCAG AA contrast**: verify normal body text meets `>= 4.5:1` and large text (`>= 18pt` or `14pt` bold) plus interactive control borders, icons, and focus rings meet `>= 3:1` against their immediate surface; confirm exact ratios from resolved CSS tokens or computed values in Phase 4.
+- **WCAG AA contrast**: verify normal body text meets `>= 4.5:1` and large text (`>= 18pt` or `14pt` bold) plus interactive control borders, icons, and focus rings meet `>= 3:1` against their immediate surface; confirm exact ratios from resolved CSS tokens or computed values in Phase 4, compositing `rgba`/semi-transparent backgrounds over their opaque ancestor surface and covering inline or data-driven dynamic colors as well as theme tokens.
 - **Dark and light theme parity**: when the app supports theme switching, verify both themes maintain distinct surface elevation, readable secondary/muted copy, clear disabled/warning/error states, and non-inverted media or QR codes (light quiet-zone behind dark modules).
 
 ## 3. Typography, Hierarchy, and Content Wrapping
@@ -32,7 +32,7 @@ Establish the target project's own visual standard before judging aesthetics, so
 - **Unified composer and control geometry**: check whether auxiliary input controls (mention, slash, attachment, voice) sit outside the input box and squeeze the text area narrow, instead of integrating cleanly inside a unified composer container with comfortable typing width and proportional spacing.
 - **Visual hierarchy and surface restraint**: flag border-on-border clutter (every control wrapped in identical heavy boxes), competing solid primary buttons on one screen, awkward dead space inside cards/drawers, or internal system jargon leaking into user chrome (raw sequence numbers, UUIDs, unlocalized runtime errors).
 - **Alignment, sticky footers, and state coherence**: flag titles crushed on wide screens by `shrink-0` sibling strips, non-sticky modal footers pushing `Save` offscreen, duplicate recovery buttons, and status badges contradicting adjacent preview text or banners.
-- **Responsive and narrow-window integrity**: check desktop narrow/`minWidth` bounds and mobile (`390px`) viewports for horizontal overflow (`scrollWidth > clientWidth`), clipped sticky bars, overlapping buttons, safe-area clipping, and undersized touch targets below `44x44px`; verify viewport-edge clipping and control heights against driver-reported element bounds/boxes when available rather than relying on visual glance alone.
+- **Responsive, narrow-window, and overlay-collision integrity**: reuse baseline layout, contrast, touch-target, and overflow checks across every visited route and every opened modal or drawer rather than sampling only the landing screen. Check desktop narrow/`minWidth` bounds and mobile (`390px`) viewports for horizontal overflow (`scrollWidth > clientWidth`), clipped sticky bars, non-backdrop floating controls (`fixed`/`sticky`/`absolute` toolbars, FABs, minimaps) colliding with underlying headings, badges, or first-row content, safe-area clipping, and undersized touch targets below `44x44px`; verify viewport-edge clipping, overlay collisions, and control heights against driver-reported element bounds/boxes when available rather than relying on visual glance alone.
 - **i18n text-expansion tolerance**: when switching locales (for example Chinese to English, where labels often grow 30%–80%), check for wrapped button labels breaking toolbar height, clipped pills, untranslated mixed-language strings, and vertical viewport starvation when combined with narrow window bounds or visible banners.
 
 ## 6. Dynamic, Loading, and Motion States
@@ -44,7 +44,7 @@ Establish the target project's own visual standard before judging aesthetics, so
 
 Surfaces rendered inside `<canvas>`, WebGL, `xterm.js` terminals, charts, or custom rich-text editors intentionally expose sparse or empty accessibility/DOM subtrees. Never report "empty AX tree" as a defect solely from missing child refs. Instead verify:
 
-1. **Container geometry**: the surface mounts with non-zero width/height and aligns cleanly inside its pane without clipping adjacent toolbars or scrollbars.
+1. **Container geometry and overlay clearance**: the surface mounts with non-zero width/height, aligns cleanly inside its pane without clipping adjacent toolbars or scrollbars, and keeps non-backdrop floating controls (zoom bars, minimaps, badges) clear of underlying headings or critical content.
 2. **Resize redraw fidelity**: resizing the window or viewport redraws the canvas/terminal cleanly without cropped glyphs, stale ghost lines, or overlapping text.
 3. **Raw PNG legibility**: judge contrast, font clarity, and scroll-boundary clipping directly from a raw unannotated screenshot, then confirm resize/render hooks in Phase 4 source code.
 

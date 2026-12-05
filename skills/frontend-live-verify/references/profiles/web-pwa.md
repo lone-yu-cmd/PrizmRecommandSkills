@@ -68,10 +68,16 @@ playwright-cli snapshot --boxes
 playwright-cli press Tab
 playwright-cli press Escape
 
-# Read-only DOM visual metrics (horizontal overflow, broken images, web-font status)
-playwright-cli --raw eval "JSON.stringify({overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth, brokenImgs: [...document.images].filter(i => !i.complete || i.naturalWidth === 0).map(i => i.src), fonts: document.fonts ? document.fonts.status : 'n/a'})"
+# Read-only DOM visual metrics with bounded visible-image decode guard (reuse on every visited route and opened modal/drawer)
+playwright-cli --raw eval 'async () => { const imgs = [...document.images].filter(i => { const r = i.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; }); await Promise.race([Promise.allSettled(imgs.map(i => i.decode ? i.decode() : Promise.resolve())), new Promise(r => setTimeout(r, 1800))]); return JSON.stringify({overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth, brokenImgs: imgs.filter(i => !i.complete || i.naturalWidth === 0).map(i => i.src), fonts: document.fonts ? document.fonts.status : "n/a"}); }'
 
-# Inspect computed font/color values and container size on a specific ref (for WCAG AA or canvas checks)
+# Full-page touch-target audit (<44px visible interactive elements; run at 390x844 mobile viewport and inside open drawers/modals)
+playwright-cli --raw eval '() => JSON.stringify([...document.querySelectorAll("a, button, [role=button]")].map(el => { const r = el.getBoundingClientRect(); return {label: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 40), w: Math.round(r.width), h: Math.round(r.height)}; }).filter(x => x.w > 0 && x.h > 0 && (x.w < 44 || x.h < 44)))'
+
+# Non-backdrop floating-control collision probe (fixed/sticky/absolute panels overlapping visible headings or content; verify hits on raw PNG)
+playwright-cli --raw eval '() => { const hits = []; const floaters = [...document.querySelectorAll("*")].filter(el => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return (s.position === "fixed" || s.position === "sticky" || s.position === "absolute") && s.visibility !== "hidden" && Number(s.opacity) > 0 && r.width > 0 && r.height > 0 && r.width < innerWidth * 0.9 && r.height < innerHeight * 0.9; }); const targets = [...document.querySelectorAll("h1, h2, h3, [role=heading], main p, main article")].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0; }); for (const f of floaters) { const fr = f.getBoundingClientRect(); for (const t of targets) { if (f.contains(t) || t.contains(f)) continue; const tr = t.getBoundingClientRect(); const ox = Math.max(0, Math.min(fr.right, tr.right) - Math.max(fr.left, tr.left)); const oy = Math.max(0, Math.min(fr.bottom, tr.bottom) - Math.max(fr.top, tr.top)); if (ox * oy > 64) hits.push({floater: (f.getAttribute("aria-label") || f.tagName).slice(0, 30), target: (t.textContent || "").trim().slice(0, 40), area: Math.round(ox * oy)}); } } return JSON.stringify(hits.slice(0, 20)); }'
+
+# Inspect computed font/color values and container size on a specific ref (composite rgba backgrounds over opaque ancestors for WCAG AA)
 playwright-cli --raw eval "el => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return JSON.stringify({color: s.color, bg: s.backgroundColor, font: s.fontFamily, size: s.fontSize, w: Math.round(r.width), h: Math.round(r.height)}); }" <ref>
 
 # Capture layout-shift entries (CLS) observed during load when supported
@@ -84,7 +90,7 @@ playwright-cli close
 High-value Web/PWA signals to inspect:
 
 - **Runtime console and network hygiene**: uncaught JS exceptions, React hydration warnings, 4xx/5xx asset or API failures, and CSP violations.
-- **Responsive and touch layout**: horizontal overflow (`scrollWidth > clientWidth`) at 390px mobile width, clipped headers, unreachable offscreen modal footers, and undersized touch targets (<44px on mobile).
+- **Responsive and touch layout**: reuse baseline overflow, contrast, and `<44px` touch-target probes on every visited route and opened drawer/modal (not only the landing screen), checking horizontal overflow (`scrollWidth > clientWidth`) at 390px mobile width, clipped headers, non-backdrop floating controls overlapping content, and unreachable offscreen modal footers.
 - **PWA integrity (when manifest/SW exist)**: valid `manifest.webmanifest`, clean Service Worker registration, and sane offline/empty/disconnected banners without broken-image placeholders.
 - **Accessibility semantics**: duplicate `aria-label` values across list rows, unhidden decorative inputs, broken focus traps inside modals, and unlabeled icon-only buttons.
 
@@ -101,3 +107,4 @@ When checking stale UI banners, cached tokens, or unexpected state:
 - **Service Worker cache from an earlier local build**: verify whether a stale SW bundle is serving old assets before blaming current source code.
 - **Native browser pickers, push permission prompts, and real mobile install banners**: route to `Needs Manual Verification` when headless Chromium cannot faithfully verify OS-level behavior (such as iOS Safari safe-area insets or physical camera QR scanning).
 - **Sparse DOM inside `<canvas>`, WebGL, `xterm.js`, or chart containers**: browser snapshots expose only the outer canvas host element rather than drawn pixels or glyphs. Verify container dimensions, resize redraws, and raw PNG legibility instead of reporting an empty subtree.
+- **Unscrolled or still-decoding lazy/progressive images**: `<img loading="lazy">` elements below the fold or progressive images inside freshly opened popovers may report `complete === false` or `naturalWidth === 0` immediately on mount; scroll into view and allow a bounded decode wait (`<= 2s`) before classifying a broken image.

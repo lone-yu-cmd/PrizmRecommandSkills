@@ -26,7 +26,8 @@ Applies to every structural, interactive, copy, state, and visual candidate.
    - **Focus, stacking, and scroll-lock**: inspect `tabIndex`, focus-trap/focus-return handlers, `z-index`/portal layers, and body scroll-lock styles before blaming browser quirks.
    - **Locale and media defects**: inspect i18n catalog keys for missing translations or untranslated fallbacks, and verify image/SVG `src`, aspect constraints, and `viewBox` definitions.
 3. Record exact `file:line` citations for every promoted finding so downstream fixes need zero guesswork.
-4. **Change-focused linkage**: for every `CHG-NNN` item from `references/change-scoping.md`, confirm both that the live UI matches the shipped code change and that any unexpected failure on the changed surface is actually caused by the new code rather than a hover side effect or stale persisted data.
+4. **Bounded sibling-pattern sweep**: once Phase 3 + Gate 2 confirms a live finding stems from a systemic frontend pattern (such as low-contrast token misuse, undersized touch targets, missing modal focus traps, or native control height lock), run one bounded source search across adjacent routes, sibling blocks, and non-default states to fold matching sites into the same `VER-NNN` entry. Label live-observed sites separately from source-matched sibling sites, and keep the sweep strictly anchored to verified live patterns rather than expanding into an open-ended static code audit (`product-bug-audit`).
+5. **Change-focused linkage**: for every `CHG-NNN` item from `references/change-scoping.md`, confirm both that the live UI matches the shipped code change and that any unexpected failure on the changed surface is actually caused by the new code rather than a hover side effect or stale persisted data.
 
 ## Gate 3 — Runtime Persistence and Build-Freshness Check
 

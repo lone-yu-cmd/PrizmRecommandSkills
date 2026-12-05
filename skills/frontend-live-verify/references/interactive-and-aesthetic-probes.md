@@ -7,7 +7,7 @@ Load this reference in Phase 3 alongside `references/visual-audit-checklist.md` 
 Before concluding a UI surface works, run non-destructive, reversible probes on every primary input in scope:
 
 1. **Trigger and autocomplete probes**: test prefix triggers inside composers and search bars—such as `/` (checking whether native/built-in commands like `/model`, `/usage`, `/plan`, `/compact` appear alongside user templates rather than an empty state), `@` context/mention pickers, and live search/filter inputs (inspecting snippet formatting for leaked raw Markdown or JSON).
-2. **Empty and boundary state probes**: observe what a first-time user sees when custom templates, history, or pairings are empty—verify whether the UI provides actionable guidance rather than a dead empty box.
+2. **Empty, parameter-driven, and boundary state probes**: observe what a first-time user sees when custom templates, history, or pairings are empty—verify whether the UI provides actionable guidance rather than a dead empty box. On non-production routes driven by query parameters or error/pagination states, use harmless read-only placeholder parameters (such as `?page=999` or `?token=verify-probe`) without submitting forms so client-rendered empty, out-of-range, or recovery states are verified live instead of stopping at the bare entry page.
 3. **Extreme-value reversible input stress**: paste or type a bounded long unspaced string (60+ characters) and a mixed CJK + Emoji sample into safe search or composer inputs without submitting, inspect wrapping, horizontal overflow, and caret visibility, then clear the draft completely.
 
 ## 2. Overlay, Popover, and Layer-Stacking Probes
