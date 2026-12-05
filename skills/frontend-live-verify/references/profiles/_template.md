@@ -10,6 +10,7 @@ Copy this file to `references/profiles/<platform-slug>.md` when extending `front
 ## 2. Primary and Fallback Toolchain
 
 - **Primary driver**: exact CLI and default non-intrusive mode (headless / background preferred).
+- **Prerequisite skills**: skill name(s), install commands, and update method registered in `references/prerequisite-skills.md`.
 - **Fallback**: read-only minimal capture path when the primary driver is unavailable.
 - **Disallowed default tools**: tools known to cause visual overlay drift, focus theft, or unreliable captures on this platform, with concrete reasons.
 
@@ -19,6 +20,7 @@ Copy this file to `references/profiles/<platform-slug>.md` when extending `front
 # Exact read-only commands to verify CLI availability, OS permissions, and exact target handle
 ```
 
+- Prerequisite skill & CLI availability check, missing-dependency install guidance, and first-invocation update pointer (`references/prerequisite-skills.md`).
 - Permission prerequisites and user-facing remediation path (never bypass OS permissions).
 - Exact handle lock strategy (window ID, PID, simulator UDID, or loopback port).
 

@@ -15,14 +15,14 @@ Load this profile in Phase 0 when verifying a browser-rendered Web application o
 
 ## 3. Phase 1 Preflight and Target Lock
 
-Verify the CLI and target URL reachability before navigating:
+Complete `references/prerequisite-skills.md` for the `web-pwa` row first (checking `playwright-cli` CLI or local `npx --no-install playwright --version` >= 1.59 plus the `playwright-cli` skill, guiding installation with exact commands if missing without silently installing global packages, and updating already-installed invoked skills once on first invocation—matching `skills-lock` vs CLI-managed `playwright-cli install --skills`). Then verify driver and target URL reachability before navigating:
 
 ```bash
-command -v playwright-cli
+command -v playwright-cli || npx --no-install playwright --version
 curl -sfI "<target-url>" | head -n 5
 ```
 
-1. If `playwright-cli` is unavailable, report the missing CLI and stop rather than silently installing global packages.
+1. If neither `playwright-cli` nor local Playwright `>= 1.59` (`npx playwright cli`) is available, stop and present the install guidance from `references/prerequisite-skills.md` rather than silently installing global packages.
 2. Confirm the URL is local or non-production. If only a static build directory exists with no running server, ask the user before starting a preview server.
 
 ## 4. Phase 3 Structural, Console, and Visual Walkthrough

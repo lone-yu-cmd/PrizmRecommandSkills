@@ -1,7 +1,7 @@
 ---
 name: frontend-live-verify
 description: "Run live, read-only runtime frontend verification on a running or packaged app (macOS Tauri v2 WKWebView desktop and Web/PWA, extensible via platform profiles), defaulting to change-focused verification of recent UI diffs plus 1-hop regression with full-app fallback. Combines headless AX/DOM traversal, safe reversible probes (slash/mention/search inputs, popovers, keyboard focus traps, narrow-window resize, i18n locale and dark/light theme toggles), raw unannotated visual audits (project design baseline, WCAG contrast, typography, media/SVG, ergonomics, Canvas/terminal black boxes, before/after or prototype diff), and mandatory source/persistence truth checks. Use to verify UI changes, visual polish, accessibility, responsive/locale/theme parity, or when the user says 「验收打包好的应用」「验收最近改动的界面」「实机走查前端」「检查视觉和对比度」「体验交互和审美」「对比设计稿还原度」. Do not use for static audits (product-bug-audit), fix loops (review-loop), PrizmKit stages (prizmkit-taste-review), or test authoring."
-compatibility: "Requires a running or locally launchable UI target and its matching driver CLI (such as agent-desktop on macOS desktop or playwright-cli for Web/PWA), plus read-only access to the target codebase and git history for Phase 2 and Phase 4."
+compatibility: "Requires a running or locally launchable UI target, its matching driver CLI and prerequisite driver skill(s) (such as agent-desktop + agent-desktop-macos on macOS desktop, or playwright-cli for Web/PWA, with built-in install guidance and first-invocation skill update in Phase 1), plus read-only access to the target codebase and git history for Phase 2 and Phase 4."
 ---
 
 # Frontend Live Verify
@@ -10,7 +10,7 @@ Verify a running or packaged frontend application through its real rendered UI�
 
 ## Scope and Operating Principles
 
-This skill stays read-only toward source files, build outputs, and persisted user data: it scopes recent UI changes from git or feature context, runs safe reversible live probes, captures temporary raw screenshots, verifies truth against repository code and local persistence in read-only mode, restores drafts and views cleanly, and outputs a graded report. It never edits application code, never auto-installs packages without approval, and never submits mutating or destructive actions.
+This skill stays read-only toward source files, build outputs, and persisted user data: it scopes recent UI changes from git or feature context, runs safe reversible live probes, captures temporary raw screenshots, verifies truth against repository code and local persistence in read-only mode, restores drafts and views cleanly, and outputs a graded report. It never edits application code, never silently installs missing CLIs, packages, or skills without user approval (the only permitted preflight write outside OS temp is updating already-installed skill definitions being invoked in the current run once on first invocation per `references/prerequisite-skills.md`), and never submits mutating or destructive actions.
 
 Follow four operating rules throughout every run:
 
@@ -29,13 +29,13 @@ Inspect repository manifests (such as desktop shell configs, package manifests, 
 2. Load only the single matching profile under `references/profiles/` (`references/profiles/tauri-macos.md` or `references/profiles/web-pwa.md`).
 3. If the target uses a platform without an authored profile yet (such as Electron, Windows/Linux native, or iOS/Android), report the gap explicitly, offer a safe read-only fallback if available, and point to `references/profiles/_template.md` rather than inventing untested CLI commands.
 
-### Phase 1 — Preflight Environment and Target Lock
+### Phase 1 — Preflight Prerequisite Skills, Environment, and Target Lock
 
-Run the preflight commands defined in the selected profile to verify:
+Read `references/prerequisite-skills.md` and run the selected profile's preflight checks before interacting with the target app:
 
-- Driver CLI availability and version.
-- Required OS permissions (for example macOS Accessibility and Screen Recording). If a permission is missing, stop and give the user the exact System Settings path; never attempt to bypass or spoof OS permission checks.
-- Target liveness and exact handle lock (window ID, PID, or reachable non-production URL) so multi-process or sidecar bundles do not cause ambiguous-target failures.
+1. **Prerequisite skill & driver CLI check (guide on miss)**: verify both the active profile's prerequisite skill(s) and driver CLI are installed. If either is missing, stop before Phase 2, display the exact install commands from `references/prerequisite-skills.md`, and ask the user for approval before installing (never silently install missing CLIs, packages, or skills).
+2. **First-invocation skill version update**: once per session on first use, update only the already-installed skill(s) actually invoked in this run (`frontend-live-verify` itself plus the active profile's prerequisite skill(s), and `screenshot` only when single-screen fallback is invoked) to their latest version, matching each skill's install scope (`skills-lock` project/global vs CLI-managed) and skipping local dev checkouts. If any invoked skill changed on disk, re-read its updated `SKILL.md` (and active profile if `frontend-live-verify` changed) before continuing; if offline or timed out, log a warning and continue with the installed version.
+3. **Driver version, OS permissions, and target handle lock**: verify driver CLI version, required OS permissions (for example macOS Accessibility and Screen Recording—if missing, stop and give the exact System Settings path; never bypass or spoof OS permission checks), and exact target handle lock (window ID, PID, or reachable non-production URL) so multi-process or sidecar bundles do not cause ambiguous-target failures.
 
 ### Phase 2 — Scope Recent UI Changes and Map Safe Surfaces
 
@@ -74,7 +74,7 @@ Read `references/truth-verification-gate.md` and adjudicate every `CHG-NNN` outc
 Input: `"刚做完斜杠输入和账号弹窗改动并打了 macOS Tauri 包，帮我实机体验交互和视觉审美，核对源码列出问题，别动我鼠标也别改代码。"`
 
 Expected run behavior:
-- Phase 0–1 detects macOS Tauri v2 (`WKWebView`) with a bundled sidecar, loads `references/profiles/tauri-macos.md`, checks `agent-desktop status`, and locks `window-id` via `list-windows`.
+- Phase 0–1 detects macOS Tauri v2 (`WKWebView`) with a bundled sidecar, loads `references/profiles/tauri-macos.md` and `references/prerequisite-skills.md`, verifies `agent-desktop` CLI + `agent-desktop`/`agent-desktop-macos` skills (updating already-installed invoked skills once on first use), checks `agent-desktop status`, and locks `window-id` via `list-windows`.
 - Phase 2 loads `references/change-scoping.md`, scopes recent UI diffs into `CHG-001` (Composer `/` guidance + 1-hop popover close) and `CHG-002` (Account modal + 1-hop topbar trigger), and tags a backend-only file as `Non-UI`.
 - Phase 3–4 runs headless structural snapshots, safe `/` and search probes, and raw 2x PNG captures via `screenshot --window-id`, confirming missing native CLI `/` command guidance, a cramped side-button composer squeezing the textarea, and an offscreen Save footer (`ModalDialog.tsx`), while rejecting a mouse-hover selection and stale pre-fix SQLite rows.
 - Phase 5 clears drafts, restores the starting view, and outputs the report from `references/report-template.md` with companion skill handoff notes (`prizm-intro` / `frontend-design`) for composer redesign.
@@ -82,6 +82,7 @@ Expected run behavior:
 ## Bundled Resources
 
 - `references/app-routing-matrix.md` — cross-platform rendering-channel routing table, fallback paths, and disallowed visual-overlay patterns. Load in Phase 0.
+- `references/prerequisite-skills.md` — active-profile prerequisite skill & CLI matrix, read-only availability detection, missing-dependency installation guidance, and once-per-session first-invocation skill update protocol. Load in Phase 1 before running profile preflight commands.
 - `references/profiles/tauri-macos.md` — Wave 1 operational playbook for macOS Tauri v2 (`WKWebView`) desktop bundles with optional sidecars. Load in Phase 0 when targeting Tauri on macOS.
 - `references/profiles/web-pwa.md` — Wave 1 operational playbook for Web and Mobile PWA targets via `playwright-cli`. Load in Phase 0 when targeting browser/PWA apps.
 - `references/profiles/_template.md` — extension template for authoring future platform profiles (Electron, Windows/Linux desktop, iOS/Android). Reference only when an unsupported platform is encountered or extended.

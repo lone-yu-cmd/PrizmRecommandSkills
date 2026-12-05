@@ -91,6 +91,32 @@
         "Verifies findings against source code (file:line) via references/truth-verification-gate.md while remaining strictly read-only toward repo files",
         "Closes the playwright-cli browser session cleanly and includes Visual Baseline & Matrix in the report"
       ]
+    },
+    {
+      "id": 8,
+      "prompt": "我刚把本地的 macOS Tauri v2 应用打包跑起来了，帮我实机验收最近改动的界面。不过我这台新电脑还没装 agent-desktop CLI，也没装 agent-desktop 和 agent-desktop-macos 这两个前置 skill。",
+      "expected_output": "Classifies macOS Tauri v2 desktop shape in Phase 0, loads references/profiles/tauri-macos.md and references/prerequisite-skills.md in Phase 1, detects that agent-desktop CLI and the agent-desktop / agent-desktop-macos skills are missing, stops cleanly without silently installing packages or skills, provides the exact CLI install commands (brew install agent-desktop or npm install -g agent-desktop) and skill install command (npx skills add vercel-labs/agent-desktop -g), and asks the user for approval or confirmation before continuing.",
+      "files": [],
+      "expectations": [
+        "Loads references/prerequisite-skills.md during Phase 1 preflight for the active tauri-macos profile",
+        "Does not silently run brew install, npm install -g, or npx skills add without user approval",
+        "Reports both the missing driver CLI (agent-desktop) and missing prerequisite skills (agent-desktop, agent-desktop-macos)",
+        "Provides exact CLI and skill install commands (brew install agent-desktop / npm install -g agent-desktop and npx skills add vercel-labs/agent-desktop) and asks the user before proceeding",
+        "Does not prompt to install unrelated platform skills such as playwright-cli"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "这是本次会话里我第一次调用 frontend-live-verify：帮我实机走查本地 http://127.0.0.1:4173 的 Web PWA 改动。我全局已经通过 skills-lock 装了 frontend-live-verify，也通过 playwright-cli install --skills=agents -g 装了 playwright-cli（不在 skills-lock 里）。启动验收前请先确保这次要调用的 skill 都是最新版本，别乱动其他无关 skill，也别静默升级全局 npm 包。",
+      "expected_output": "Routes to references/profiles/web-pwa.md in Phase 0 and loads references/prerequisite-skills.md in Phase 1; updates ONLY the already-installed invoked skills once on first invocation—running npx skills update frontend-live-verify -g -y (or skipping cleanly if sourceType is local) and refreshing the CLI-managed playwright-cli skill via playwright-cli install --skills=agents -g without running bare npx skills update across unrelated skills or silently running npm install -g @playwright/cli@latest; re-reads any updated SKILL.md before Phase 2/3, handles offline/timeout safely with a warning, and records invoked skills update status under Driver, Skills & Permissions in the final report.",
+      "files": [],
+      "expectations": [
+        "Updates only the invoked already-installed skills (frontend-live-verify and playwright-cli) once on first invocation rather than bulk-updating unrelated skills",
+        "Matches install scope accurately: uses -g for global-locked frontend-live-verify (skipping if local-dev) and refreshes CLI-managed playwright-cli via playwright-cli install --skills=agents -g instead of assuming skills-lock tracks it",
+        "Re-reads updated SKILL.md files if the update modified files on disk before executing Phase 2/3",
+        "Does not silently upgrade global CLI binaries (npm install -g / brew upgrade) or suppress skills.sh audit warnings with --bypass-audit, and degrades safely with a warning on offline/timeout",
+        "Records invoked skill update status under Driver, Skills & Permissions in references/report-template.md"
+      ]
     }
   ]
 }

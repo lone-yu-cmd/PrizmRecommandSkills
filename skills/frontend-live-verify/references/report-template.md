@@ -9,7 +9,7 @@ Load this template in Phase 5 and deliver the report directly in the conversatio
 - Target: <App name and build/runtime mode>
 - Mode & Change Scope: <change-focused (<source and commit/feature window>) | full-app>
 - Profile: <references/profiles/<name>.md>
-- Driver & Permissions: <CLI version; permissions state; headless/viewport mode>
+- Driver, Skills & Permissions: <CLI version; invoked skills status (updated / up-to-date / local dev / offline fallback); permissions state; headless/viewport mode>
 - Visual Baseline & Matrix: <design rules/tokens or prototype baseline used; viewports, locales, and themes verified>
 - Surfaces & Probes Executed: <views/modals/tabs walked; reversible input, focus, resize, locale, and theme probes tested and restored>
 - Adjudication Totals: Changes <N> (Pass <N> / Fail <N> / Manual <N> / Non-UI <N>) · Confirmed Bugs <N> (Critical <N> / High <N> / Medium <N> / Low <N>) · UX/Ergonomics/A11y <N> · Rejected/Legacy <N>

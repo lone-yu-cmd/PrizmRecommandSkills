@@ -20,7 +20,7 @@ Load this profile in Phase 0 when verifying a packaged or locally running macOS 
 
 ## 3. Phase 1 Preflight and Window Lock
 
-Run read-only preflight checks before touching the app:
+Complete `references/prerequisite-skills.md` for the `tauri-macos` row first (checking `agent-desktop` CLI and the `agent-desktop` / `agent-desktop-macos` skills, guiding installation if missing without auto-installing, and updating already-installed invoked skills once on first invocation; check `screenshot` only if single-screen fallback is selected). Then run read-only preflight checks before touching the app:
 
 ```bash
 agent-desktop --version
