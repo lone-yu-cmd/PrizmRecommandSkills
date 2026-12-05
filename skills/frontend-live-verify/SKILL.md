@@ -16,7 +16,7 @@ Follow four operating rules throughout every run:
 
 - **Default to change-focused verification with full-app fallback.** When recent feature or UI changes exist (or are named by the user), map and verify every modified UI surface plus 1-hop coupled interactions so nothing shipped in the latest work goes unverified. Fall back to a full-app sweep only when no recent UI changes exist or when the user explicitly requests one.
 - **Prefer headless structural inspection over physical cursor input.** Moving the real cursor or activating foreground windows interrupts the user and triggers incidental hover events; keep driver actions headless unless the user explicitly asks for foreground interaction.
-- **Probe interactions safely and judge visuals only from raw unannotated screenshots.** Passive screen viewing misses empty `/` command guidance, stuck popovers, and cramped composer geometry; test safe reversible inputs without submitting, and never judge layout from bounding-box overlay images that can shift by titlebar height.
+- **Derive safe reversible probes from the live UI, and judge visuals only from raw unannotated screenshots.** Passive screen viewing misses real interaction, state-continuity, and geometry flaws; derive probes from the target's actual rendered controls (treating examples as non-exhaustive seeds rather than a closed checklist), never submit mutating actions, and never judge layout from bounding-box overlay images that can shift by titlebar height.
 - **Verify every live verdict against code or persistence, and restore the UI cleanly.** Live anomalies can stem from old pre-fix rows in local storage, resting-cursor hover events, or OS conventions. Redact observed secrets (`[REDACTED:<type>]`), clear every temporary draft, close only overlays opened during inspection (never click tab-close buttons), and restore original window dimensions, locale, and theme cleanly.
 
 ## Six-Phase Verification Pipeline
@@ -48,7 +48,7 @@ Read `references/change-scoping.md` to choose `change-focused` vs `full-app` mod
 
 ### Phase 3 — Surface-Derived Probing and Visual Audit (6 Orthogonal Lenses)
 
-Read `references/interactive-and-aesthetic-probes.md` and `references/visual-audit-checklist.md` to interrogate every Phase 2 target across three complementary layers using the six orthogonal failure lenses (treating all listed examples as non-exhaustive cross-domain seeds):
+Read `references/interactive-and-aesthetic-probes.md` and `references/visual-audit-checklist.md` to interrogate every Phase 2 target across three complementary layers using the six orthogonal failure lenses (**Geometry/Containment**, **Interaction/State Continuity**, **Keyboard/Semantic A11y**, **Boundary/State-Axis Stress**, **Multi-Environment Parity**, and **Visual Hierarchy/Restraint**—treating all listed examples as non-exhaustive cross-domain seeds):
 
 1. **Structural layer:** capture the accessibility or DOM snapshot with element bounds where supported. Verify each `CHG-NNN` expectation and inspect layout bounds, offscreen actions, focusability, accessible labels, and status coherence (without mistaking sparse Canvas, WebGL, or terminal subtrees for missing UI).
 2. **Surface-derived behavioral and state probes:** exercise safe reversible probes derived from Phase 2's actual interaction primitives and state axes (trigger feedback, overlay stacking and scroll-through, mode round-trips, keyboard focus traps, bounded extreme/placeholder inputs, narrow/locale/theme/compound worst-case states) without submitting or mutating, and run the **Anti-Premature-Stop check** before leaving Phase 3.
@@ -75,8 +75,8 @@ Input: `"刚做完斜杠输入和账号弹窗改动并打了 macOS Tauri 包，�
 
 Expected run behavior:
 - Phase 0–1 detects macOS Tauri v2 (`WKWebView`) with a bundled sidecar, loads `references/profiles/tauri-macos.md` and `references/prerequisite-skills.md`, verifies `agent-desktop` CLI + `agent-desktop`/`agent-desktop-macos` skills (updating already-installed invoked skills once on first use), checks `agent-desktop status`, and locks `window-id` via `list-windows`.
-- Phase 2 loads `references/change-scoping.md`, scopes recent UI diffs into `CHG-001` (Composer `/` guidance + 1-hop popover close) and `CHG-002` (Account modal + 1-hop topbar trigger), and tags a backend-only file as `Non-UI`.
-- Phase 3–4 runs headless structural snapshots, safe `/` and search probes, and raw 2x PNG captures via `screenshot --window-id`, confirming missing native CLI `/` command guidance, a cramped side-button composer squeezing the textarea, and an offscreen Save footer (`ModalDialog.tsx`), while rejecting a mouse-hover selection and stale pre-fix SQLite rows.
+- Phase 2 loads `references/change-scoping.md`, inventories the target's rendered interaction primitives and state axes, scopes recent UI diffs into `CHG-001` (Composer `/` guidance + 1-hop popover close) and `CHG-002` (Account modal + 1-hop topbar trigger), and tags a backend-only file as `Non-UI`.
+- Phase 3–4 runs headless structural snapshots with element bounds, derived safe `/` and search probes plus an anti-premature-stop check, and raw 2x PNG captures via `screenshot --window-id`, confirming missing native CLI `/` command guidance, a cramped side-button composer squeezing the textarea, and an offscreen Save footer (`ModalDialog.tsx`), while rejecting a mouse-hover selection and stale pre-fix SQLite rows.
 - Phase 5 clears drafts, restores the starting view, and outputs the report from `references/report-template.md` with companion skill handoff notes (`prizm-intro` / `frontend-design`) for composer redesign.
 
 ## Bundled Resources
