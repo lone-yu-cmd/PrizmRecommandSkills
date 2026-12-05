@@ -1,31 +1,43 @@
-# Interactive Probes and Visual Ergonomics Lens
+# Interactive, Focus, and Reversible State Probes
 
-Load this reference in Phase 3 to go beyond passive screen viewing. Passive snapshots catch static truncation, but they routinely miss dead `/` or `@` input triggers, empty onboarding guidance, stuck inline popovers, cramped composer geometry, and stacked-chrome viewport starvation.
+Load this reference in Phase 3 alongside `references/visual-audit-checklist.md` to test live behavior beyond passive screen viewing. Passive snapshots miss dead `/` or `@` input triggers, empty onboarding guidance, stuck popovers, broken keyboard focus traps, narrow-window collisions, and locale or theme regressions. Judge the visual quality of captured raw screenshots using `references/visual-audit-checklist.md`.
 
-## 1. Safe Reversible Interactive Probes
+## 1. Safe Reversible Input and Stress Probes
 
-Before concluding a UI surface works, run non-destructive, reversible probes on every primary input and overlay in scope:
+Before concluding a UI surface works, run non-destructive, reversible probes on every primary input in scope:
 
 1. **Trigger and autocomplete probes**: test prefix triggers inside composers and search bars—such as `/` (checking whether native/built-in commands like `/model`, `/usage`, `/plan`, `/compact` appear alongside user templates rather than an empty state), `@` context/mention pickers, and live search/filter inputs (inspecting snippet formatting for leaked raw Markdown or JSON).
-2. **Overlay and popover lifecycle probes**: open popovers, drawers, and modals via their real triggers; verify a clear close affordance exists, test `Escape` dismissal, and check whether inline popovers remain stuck open behind later modals.
-3. **Empty and boundary state probes**: observe what a first-time user sees when custom templates, history, or pairings are empty—verify whether the UI provides actionable guidance rather than a dead empty box.
+2. **Empty and boundary state probes**: observe what a first-time user sees when custom templates, history, or pairings are empty—verify whether the UI provides actionable guidance rather than a dead empty box.
+3. **Extreme-value reversible input stress**: paste or type a bounded long unspaced string (60+ characters) and a mixed CJK + Emoji sample into safe search or composer inputs without submitting, inspect wrapping, horizontal overflow, and caret visibility, then clear the draft completely.
 
-### Reversibility and Anti-Damage Contract
+## 2. Overlay, Popover, and Layer-Stacking Probes
+
+1. **Dismissal lifecycles**: open popovers, drawers, and modals via their real triggers; verify a clear close affordance exists and test `Escape` dismissal.
+2. **Multi-layer stacking (`z-index`)**: check whether inline popovers remain stuck open behind later modals, or whether nested dialogs, tooltips, and dropdown menus clip behind backdrops or sibling headers.
+3. **Background scroll-through**: when a modal or drawer is open over a long scrollable list, confirm scrolling stays confined to the overlay body instead of scrolling the underlying page behind the backdrop.
+
+## 3. Keyboard Navigation and Focus Integrity
+
+1. **Logical `Tab` traversal**: step through primary toolbar, composer, and modal controls with `Tab` / `Shift+Tab` and confirm focus follows visual reading order without skipping interactive controls or landing on hidden elements.
+2. **`focus-visible` clarity**: confirm keyboard-focused buttons, tabs, and inputs display a clear focus indicator rather than suppressing outlines with no replacement ring.
+3. **Modal focus trap and return**: inside an open modal, confirm `Tab` cycles within the dialog rather than escaping into background controls, and verify closing the modal returns focus to the triggering control instead of dropping focus to the document root.
+
+## 4. Reversible Viewport, Locale, and Theme Probes
+
+Record the exact starting state before toggling any environment or layout setting, capture raw unannotated screenshots during inspection, and restore the initial state before Phase 5 finishes:
+
+1. **Desktop narrow-window / `minWidth` resize**: record original window width and height, resize down to the app's configured `minWidth` or a standard narrow desktop width (such as `900x700`), verify headers, toolbars, modals, and Canvas/terminal redraws, then restore exact original dimensions.
+2. **Multi-language / i18n locale toggle**: when the UI exposes a language selector, record the active locale, switch to an alternate locale (for example Chinese to English), inspect button wrapping, badge clipping, and untranslated mixed-language strings, then switch back to the original locale.
+3. **Dark and light theme toggle**: when theme switching is supported (via UI toggle or browser color-scheme emulation), inspect core views and modals in both themes against `references/visual-audit-checklist.md` §2, then restore the starting theme.
+4. **Loading, offline, and error-recovery states**: where non-destructive toggles exist (such as browser offline emulation), verify offline/disconnected or empty-recovery visuals cleanly and restore online state immediately.
+
+## 5. Reversibility and Anti-Damage Contract
 
 - **Never submit or mutate**: never click `Send` / `Submit` / `Save` / `Delete` / `Reset` or press `Enter` on an input probe that dispatches network calls, consumes LLM tokens, or mutates persisted data.
 - **Scope close targets narrowly**: never click a close control found via a broad window-wide substring match (such as matching `"关闭"` or `"Close"` globally), because a missing popover close button can accidentally match a tab-close button (`关闭标签页`) and destroy an open user tab. Always scope close actions inside the active dialog container (`--root <dialog_ref>`) or match the exact dialog close button label, or toggle the original opener button.
-- **Verify write effects and restore cleanly**: after any `set-value` or `type` probe, inspect `post_state` to confirm the control actually accepted the text (some WebViews ignore headless `AXValue` writes on controlled React `<textarea>` elements; when that occurs, exercise the adjacent toolbar trigger and verify keyboard-trigger logic in Phase 4 source code). Always clear every temporary draft and verify the input returns empty before finishing.
+- **Verify write effects and restore cleanly**: after any `set-value` or `type` probe, inspect `post_state` to confirm the control actually accepted the text (some WebViews ignore headless `AXValue` writes on controlled React `<textarea>` elements; when that occurs, exercise the adjacent toolbar trigger and verify keyboard-trigger logic in Phase 4 source code). Before finishing, confirm every temporary draft is cleared, every opened overlay is closed, and original window dimensions, active locale, and active theme are restored.
 
-## 2. Visual Aesthetics and Layout Ergonomics Lens
-
-Inspect raw unannotated screenshots against project design rules, brand guidelines, and modern application ergonomics—translating every visual critique into an objective, actionable flaw rather than vague taste commentary:
-
-1. **Core workspace viewport ratio**: flag stacked headers, toolbars, undismissable banners, and multi-row composer strips when chrome consumes roughly half or more of a standard desktop viewport and starves the primary content stream.
-2. **Unified composer and control geometry**: check whether auxiliary input controls (mention, slash, attachment, voice) sit outside the input box and squeeze the text area narrow, instead of integrating cleanly inside a unified composer container with comfortable typing width and proportional spacing.
-3. **Visual hierarchy and surface restraint**: flag border-on-border clutter (every control wrapped in identical heavy boxes), competing solid primary buttons on one screen, awkward dead space inside cards/drawers, or internal system jargon leaking into user chrome (raw sequence numbers, UUIDs, unlocalized runtime errors).
-4. **Alignment, truncation, and state coherence**: flag titles crushed on wide screens by `shrink-0` sibling strips, non-sticky modal footers pushing `Save` offscreen, duplicate recovery buttons, and status badges contradicting adjacent preview text or banners.
-
-## 3. Companion Skill Handoff Matrix
+## 6. Companion Skill Handoff Matrix
 
 Keep responsibilities separated so verification stays fast and objective while visual redesigns follow proper brand craft:
 

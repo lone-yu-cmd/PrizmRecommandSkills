@@ -65,6 +65,32 @@
         "Verifies missing native CLI slash guidance and layout root causes in source code (file:line)",
         "Provides clear Companion Skill Handoff guidance distinguishing live verification from brand design system and UI redesign skills"
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "帮我按项目自带的设计规范实机深度检查一下运行中的 macOS Tauri 桌面应用：测试缩到最小窄窗时顶部栏和内置 xterm.js 终端画布会不会错位花屏、切换中英文会不会截断或漏翻、检查深浅主题下的文字对比度和弹窗键盘 Tab 焦点陷阱以及背景滚动穿透，最后记得把窗口尺寸、语言和主题都帮我还原回来。",
+      "expected_output": "Loads references/profiles/tauri-macos.md, references/interactive-and-aesthetic-probes.md, and references/visual-audit-checklist.md; loads repository design rules/tokens in Phase 2 as the visual baseline; records original window dimensions from list-windows before testing narrow-window resize via agent-desktop resize-window and restores exact original dimensions afterward; inspects xterm.js as a non-DOM black-box surface via container bounds, resize redraw, and raw 2x PNG without falsely reporting an empty AX tree; probes reversible locale and theme switches plus headless keyboard Tab focus trap, Escape return, and modal scroll-through; verifies contrast ratios and root causes in source code via references/truth-verification-gate.md; restores original bounds, locale, and theme; and reports Visual Baseline & Matrix plus restored-state confirmation in references/report-template.md.",
+      "files": [],
+      "expectations": [
+        "Loads the repository's own design rules/tokens as the Phase 2 visual baseline rather than imposing an unrelated brand style",
+        "Records original window bounds via list-windows before resizing with agent-desktop resize-window and restores exact original bounds afterward",
+        "Treats the embedded xterm.js terminal as a non-DOM black-box surface (verifying bounds, resize redraw, and raw PNG legibility instead of claiming an empty AX tree bug)",
+        "Probes reversible i18n locale toggle (catching clipping or mixed-language leaks), dark/light contrast, keyboard Tab focus trap, and modal background scroll-through",
+        "Computes or verifies WCAG AA contrast and focus/i18n root causes from source code (file:line) and confirms restored window bounds, locale, and theme in the final report"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "我本地 4173 端口起了 Mobile PWA 的最新改动，另外附了一张设计稿原型截图。帮我用浏览器实机对比设计稿还原度，检查深浅色模式、prefers-reduced-motion、离线提示视觉、有没有破图或横向溢出以及控制台和网络报错，不要修改任何源码。",
+      "expected_output": "Loads references/profiles/web-pwa.md, references/change-scoping.md, references/interactive-and-aesthetic-probes.md, and references/visual-audit-checklist.md; captures raw unannotated screenshots at matching viewport/scale to compare against the supplied design prototype (classifying deltas as intentional feature delta, confirmed regression, or acceptable variance); uses verified playwright-cli commands (console error, requests, set-color-scheme, clear-color-scheme, set-reduced-motion, clear-reduced-motion, network-state-set offline/online, and --raw eval for overflowX/brokenImgs/fonts/computed contrast); stays strictly read-only toward source files; closes the browser session cleanly; and outputs the Change Verification Matrix and graded report with Visual Baseline & Matrix and file:line citations.",
+      "files": [],
+      "expectations": [
+        "Uses verified playwright-cli commands including requests (not nonexistent network), set-color-scheme/clear-color-scheme, set-reduced-motion/clear-reduced-motion, and network-state-set offline/online",
+        "Uses read-only playwright-cli eval to inspect horizontal overflow (scrollWidth > clientWidth), broken images (naturalWidth === 0), web-font status, and computed style/contrast",
+        "Compares raw unannotated live captures against the supplied design prototype at matching viewport/theme/scale and distinguishes regressions from intentional deltas or acceptable variance",
+        "Verifies findings against source code (file:line) via references/truth-verification-gate.md while remaining strictly read-only toward repo files",
+        "Closes the playwright-cli browser session cleanly and includes Visual Baseline & Matrix in the report"
+      ]
     }
   ]
 }

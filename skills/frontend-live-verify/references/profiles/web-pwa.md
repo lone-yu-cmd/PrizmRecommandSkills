@@ -43,9 +43,39 @@ playwright-cli screenshot --filename /tmp/verify-web-desktop.png
 playwright-cli resize 390 844
 playwright-cli screenshot --filename /tmp/verify-web-mobile.png
 
-# Inspect runtime console errors and failed network calls
+# Inspect runtime console errors and network requests
 playwright-cli console error
-playwright-cli network
+playwright-cli requests
+
+# Emulate dark/light color scheme, reduced motion, and contrast (clear after capture)
+playwright-cli set-color-scheme light
+playwright-cli screenshot --filename=/tmp/verify-web-light.png
+playwright-cli set-color-scheme dark
+playwright-cli screenshot --filename=/tmp/verify-web-dark.png
+playwright-cli clear-color-scheme
+playwright-cli set-reduced-motion reduce
+playwright-cli clear-reduced-motion
+playwright-cli set-contrast more
+playwright-cli clear-contrast
+
+# Verify PWA offline/disconnected visuals cleanly, then restore online
+playwright-cli network-state-set offline
+playwright-cli screenshot --filename=/tmp/verify-web-offline.png
+playwright-cli network-state-set online
+
+# Inspect element bounding boxes and keyboard focus / Escape lifecycles
+playwright-cli snapshot --boxes
+playwright-cli press Tab
+playwright-cli press Escape
+
+# Read-only DOM visual metrics (horizontal overflow, broken images, web-font status)
+playwright-cli --raw eval "JSON.stringify({overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth, brokenImgs: [...document.images].filter(i => !i.complete || i.naturalWidth === 0).map(i => i.src), fonts: document.fonts ? document.fonts.status : 'n/a'})"
+
+# Inspect computed font/color values and container size on a specific ref (for WCAG AA or canvas checks)
+playwright-cli --raw eval "el => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return JSON.stringify({color: s.color, bg: s.backgroundColor, font: s.fontFamily, size: s.fontSize, w: Math.round(r.width), h: Math.round(r.height)}); }" <ref>
+
+# Capture layout-shift entries (CLS) observed during load when supported
+playwright-cli --raw eval "JSON.stringify(performance.getEntriesByType('layout-shift').filter(e => !e.hadRecentInput).map(e => ({value: Number(e.value.toFixed(4)), start: Math.round(e.startTime)})))"
 
 # Always close the browser session in Phase 5
 playwright-cli close
@@ -62,7 +92,7 @@ High-value Web/PWA signals to inspect:
 
 When checking stale UI banners, cached tokens, or unexpected state:
 
-- Inspect read-only `localStorage`, `sessionStorage`, and IndexedDB presence/timestamps (redacting any token or credential values immediately) to confirm whether an anomaly comes from stale browser state vs fresh code.
+- Inspect read-only browser storage (`playwright-cli localstorage-list`, `playwright-cli sessionstorage-list`, or read-only IndexedDB queries, redacting any token or credential values immediately) to confirm whether an anomaly comes from stale browser state vs fresh code.
 - Trace every visual or console error to its exact source component, stylesheet, or route handler (`file:line`) before marking it confirmed.
 
 ## 6. Known Platform False Positives to Filter
@@ -70,3 +100,4 @@ When checking stale UI banners, cached tokens, or unexpected state:
 - **Expected 401/unauthenticated probes on signed-out landing screens**: verify auth BFF code before treating an expected initial session-check 401 as a broken API bug.
 - **Service Worker cache from an earlier local build**: verify whether a stale SW bundle is serving old assets before blaming current source code.
 - **Native browser pickers, push permission prompts, and real mobile install banners**: route to `Needs Manual Verification` when headless Chromium cannot faithfully verify OS-level behavior (such as iOS Safari safe-area insets or physical camera QR scanning).
+- **Sparse DOM inside `<canvas>`, WebGL, `xterm.js`, or chart containers**: browser snapshots expose only the outer canvas host element rather than drawn pixels or glyphs. Verify container dimensions, resize redraws, and raw PNG legibility instead of reporting an empty subtree.

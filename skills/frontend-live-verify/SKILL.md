@@ -1,12 +1,12 @@
 ---
 name: frontend-live-verify
-description: "Run live, read-only runtime frontend verification on a running or packaged application (starting with macOS Tauri v2 WKWebView desktop apps and Web/PWA, extensible via per-platform profiles), defaulting to change-focused verification around recent features and UI changes (plus 1-hop regression) with automatic fallback to full-app sweeps. Combines headless accessibility or DOM inspection, safe reversible interactive probing (slash/mention/search inputs and popover lifecycles), raw unannotated visual ergonomics checks, and mandatory source-code and runtime-data truth verification. Use whenever the user asks to verify recent UI changes, test a packaged app's UX and visual polish, inspect rendered pages, or says 「验收打包好的应用」「验收最近改动的界面」「体验产品交互和审美」「实机走查前端」「看看运行中的界面有没有 bug」. Do not use for static-only audits (use product-bug-audit), diff fix loops (use review-loop), PrizmKit stages (use prizmkit-taste-review), or test authoring."
+description: "Run live, read-only runtime frontend verification on a running or packaged app (macOS Tauri v2 WKWebView desktop and Web/PWA, extensible via platform profiles), defaulting to change-focused verification of recent UI diffs plus 1-hop regression with full-app fallback. Combines headless AX/DOM traversal, safe reversible probes (slash/mention/search inputs, popovers, keyboard focus traps, narrow-window resize, i18n locale and dark/light theme toggles), raw unannotated visual audits (project design baseline, WCAG contrast, typography, media/SVG, ergonomics, Canvas/terminal black boxes, before/after or prototype diff), and mandatory source/persistence truth checks. Use to verify UI changes, visual polish, accessibility, responsive/locale/theme parity, or when the user says 「验收打包好的应用」「验收最近改动的界面」「实机走查前端」「检查视觉和对比度」「体验交互和审美」「对比设计稿还原度」. Do not use for static audits (product-bug-audit), fix loops (review-loop), PrizmKit stages (prizmkit-taste-review), or test authoring."
 compatibility: "Requires a running or locally launchable UI target and its matching driver CLI (such as agent-desktop on macOS desktop or playwright-cli for Web/PWA), plus read-only access to the target codebase and git history for Phase 2 and Phase 4."
 ---
 
 # Frontend Live Verify
 
-Verify a running or packaged frontend application through its real rendered UI—prioritizing recently developed features and UI changes plus their 1-hop regression surfaces—combining headless structural snapshots, safe reversible interactive probes, and raw visual ergonomics checks, then cross-checking every finding against source code and local runtime state.
+Verify a running or packaged frontend application through its real rendered UI—prioritizing recently developed features and UI changes plus their 1-hop regression surfaces—combining headless structural snapshots, safe reversible interactive/state probes, and baseline-anchored visual quality audits, then cross-checking every finding against source code and local runtime state.
 
 ## Scope and Operating Principles
 
@@ -17,7 +17,7 @@ Follow four operating rules throughout every run:
 - **Default to change-focused verification with full-app fallback.** When recent feature or UI changes exist (or are named by the user), map and verify every modified UI surface plus 1-hop coupled interactions so nothing shipped in the latest work goes unverified. Fall back to a full-app sweep only when no recent UI changes exist or when the user explicitly requests one.
 - **Prefer headless structural inspection over physical cursor input.** Moving the real cursor or activating foreground windows interrupts the user and triggers incidental hover events; keep driver actions headless unless the user explicitly asks for foreground interaction.
 - **Probe interactions safely and judge visuals only from raw unannotated screenshots.** Passive screen viewing misses empty `/` command guidance, stuck popovers, and cramped composer geometry; test safe reversible inputs without submitting, and never judge layout from bounding-box overlay images that can shift by titlebar height.
-- **Verify every live verdict against code or persistence, and restore the UI cleanly.** Live anomalies can stem from old pre-fix rows in local storage, resting-cursor hover events, or OS conventions. Redact observed secrets (`[REDACTED:<type>]`), clear every temporary draft, and close only overlays opened during inspection (never click tab-close buttons).
+- **Verify every live verdict against code or persistence, and restore the UI cleanly.** Live anomalies can stem from old pre-fix rows in local storage, resting-cursor hover events, or OS conventions. Redact observed secrets (`[REDACTED:<type>]`), clear every temporary draft, close only overlays opened during inspection (never click tab-close buttons), and restore original window dimensions, locale, and theme cleanly.
 
 ## Six-Phase Verification Pipeline
 
@@ -43,28 +43,29 @@ Read `references/change-scoping.md` to choose `change-focused` vs `full-app` mod
 
 1. **In `change-focused` mode**: discover recent UI changes in priority order (user-named feature/range, then uncommitted plus branch diff, then recent UI commits or feature plans), build an executable `CHG-NNN` checklist covering every direct UI change plus its 1-hop coupled regression surfaces, and explicitly account for any non-UI or unreachable changes so zero edits are silently skipped.
 2. **In `full-app` mode**: take an initial structural snapshot and enumerate the primary safe views, tabs, drawers, and modals.
-3. **Explicit exclusions (both modes)**: never click controls that delete data, close user tabs, reset identity, clear history, submit payments, send real messages/emails, overwrite credentials, or flip irreversible host policies.
+3. **Load project visual baseline**: check the repository for frontend design rules, theme tokens, brand skill guidance, or user-supplied before/after screenshots and reference prototypes so Phase 3 judges visuals against project standards rather than ad-hoc taste.
+4. **Explicit exclusions (both modes)**: never click controls that delete data, close user tabs, reset identity, clear history, submit payments, send real messages/emails, overwrite credentials, or flip irreversible host policies.
 
-### Phase 3 — Structural, Interactive Probe, and Visual Ergonomics Capture
+### Phase 3 — Structural, Interactive Probe, and Visual Quality Audit
 
-Read `references/interactive-and-aesthetic-probes.md` and inspect each target on the Phase 2 checklist across three complementary layers:
+Read `references/interactive-and-aesthetic-probes.md` and `references/visual-audit-checklist.md` to inspect each target on the Phase 2 checklist across three complementary layers:
 
-1. **Structural layer:** capture the accessibility or DOM snapshot. Verify each `CHG-NNN` expectation and record ref count, offscreen primary actions (such as non-sticky Save buttons), duplicate or mis-enabled controls, repeated ambiguous labels, error banners, and status-vs-text contradictions.
-2. **Safe reversible interactive probes:** test real input triggers (`/`, `@`, search/filter typing), popover open/close and `Escape` lifecycles, and empty-state guidance without pressing Submit/Enter, then clear temporary drafts cleanly.
-3. **Visual ergonomics layer:** capture raw unannotated screenshots (stored in the OS temp directory) of changed views, modals, and popovers; audit viewport ratio, unified composer geometry, visual hierarchy, truncation, and alignment against project design guidelines.
+1. **Structural layer:** capture the accessibility or DOM snapshot. Verify each `CHG-NNN` expectation and record ref count, offscreen primary actions (such as non-sticky Save buttons), duplicate or mis-enabled controls, repeated ambiguous labels, error banners, and status-vs-text contradictions (without mistaking sparse Canvas, WebGL, or terminal subtrees for missing UI).
+2. **Safe reversible interactive and state probes:** test real input triggers (`/`, `@`, search/filter, bounded extreme-value strings), popover/modal stacking, scroll-through, and keyboard `Tab`/focus-trap/focus-return lifecycles without pressing Submit/Enter, plus reversible narrow-window resize, i18n locale toggle, and dark/light theme parity where supported.
+3. **Visual quality audit:** capture raw unannotated screenshots (stored in the OS temp directory) of changed views, modals, and popovers; evaluate against the Phase 2 visual baseline—covering WCAG AA contrast, typography hierarchy, media/SVG health, viewport ratio and composer ergonomics, dynamic/loading/motion states, Canvas/terminal redraw legibility, and optional before/after or prototype comparison.
 
 ### Phase 4 — Mandatory Truth-Verification Gate
 
-Read `references/truth-verification-gate.md` and adjudicate every `CHG-NNN` outcome, interactive finding, and visual ergonomics critique from Phase 3 before writing the report:
+Read `references/truth-verification-gate.md` and adjudicate every `CHG-NNN` outcome, interactive finding, and visual critique from Phase 3 before writing the report:
 
-1. **Raw-image check:** verify visual claims on a clean unannotated capture.
-2. **Source-code check:** open the exact UI component, style, or backend handler (`file:line`) to confirm the mechanism and rule out hover/focus side effects.
+1. **Raw-image check:** verify visual, Canvas/terminal redraw, and before/after or prototype claims on clean unannotated captures at matching viewports.
+2. **Source-code check:** open the exact UI component, style/token definition, i18n catalog, or backend handler (`file:line`) to confirm contrast ratios, focus/stacking logic, and root cause while ruling out hover/focus side effects.
 3. **Persistence freshness check:** read local storage or databases strictly read-only to confirm whether displayed anomalies came from the current build or from stale pre-fix rows.
 4. **Convention check:** verify against project design rules and OS-native behavior (such as macOS overlay scrollbars or intentional policy toggles) before classifying a finding.
 
 ### Phase 5 — Restore UI and Emit Graded Report
 
-1. Clear all temporary input drafts, close every modal/drawer/popover opened during Phase 3 (using scoped dialog close targets), and return to the starting view.
+1. Clear all temporary input drafts, restore original window dimensions, locale, and theme, close every modal/drawer/popover opened during Phase 3 (using scoped dialog close targets), and return to the starting view.
 2. Read `references/report-template.md` and deliver the final report directly in chat (do not write files unless the user explicitly asks to save the report).
 3. Include the Change Verification Matrix (for `change-focused` runs), Confirmed Bugs, UX / Visual Ergonomics & Accessibility (with companion skill handoff notes when structural redesign is warranted), Rejected Candidates / Legacy Data, and Needs Manual Verification.
 
@@ -85,6 +86,7 @@ Expected run behavior:
 - `references/profiles/web-pwa.md` — Wave 1 operational playbook for Web and Mobile PWA targets via `playwright-cli`. Load in Phase 0 when targeting browser/PWA apps.
 - `references/profiles/_template.md` — extension template for authoring future platform profiles (Electron, Windows/Linux desktop, iOS/Android). Reference only when an unsupported platform is encountered or extended.
 - `references/change-scoping.md` — dual-mode selection (`change-focused` vs `full-app`), ordered git/feature change discovery, `CHG-NNN` + 1-hop regression mapping, and coverage accounting. Load in Phase 2.
-- `references/interactive-and-aesthetic-probes.md` — safe reversible interactive probing protocol, visual aesthetics and layout ergonomics criteria, and companion skill handoff matrix. Load in Phase 3.
+- `references/interactive-and-aesthetic-probes.md` — safe reversible input, overlay-stacking, keyboard-focus, narrow-window resize, locale, and theme probes, anti-damage/restoration contract, and companion skill handoff matrix. Load in Phase 3 for live interaction and state probing.
+- `references/visual-audit-checklist.md` — objective visual quality rubric covering project design-baseline discovery, WCAG AA contrast, typography, media/SVG health, layout ergonomics, dynamic/motion states, Canvas/WebGL/terminal black-box surfaces, and optional before/after or prototype visual comparison. Load in Phase 3 for visual inspection.
 - `references/truth-verification-gate.md` — four-gate false-positive elimination protocol and severity rubric. Load in Phase 4.
 - `references/report-template.md` — mandatory output contract (Change Verification Matrix plus four graded sections) for Phase 5 delivery. Load in Phase 5.

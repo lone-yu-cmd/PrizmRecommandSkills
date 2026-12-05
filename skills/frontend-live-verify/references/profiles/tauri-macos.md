@@ -51,7 +51,23 @@ agent-desktop click '<@snapshot:eN>'
 
 # 4. Raw 2x Retina screenshot of the locked main window
 agent-desktop screenshot --window-id <w-id> /tmp/verify-<surface>.png
+
+# 5. Narrow-window / minWidth resize probe (record original width/height from list-windows first)
+agent-desktop resize-window --window-id <w-id> --width <narrow_w> --height <narrow_h>
+agent-desktop screenshot --window-id <w-id> /tmp/verify-<surface>-narrow.png
+agent-desktop resize-window --window-id <w-id> --width <orig_w> --height <orig_h>
+
+# 6. Headless keyboard focus traversal, focus check, and Escape dismissal
+agent-desktop press tab --app "<AppName>"
+agent-desktop is focused '<@snapshot:eN>'
+agent-desktop press shift+tab --app "<AppName>"
+agent-desktop press escape --app "<AppName>"
+
+# 7. Check non-DOM container bounds (e.g., embedded canvas/terminal pane)
+agent-desktop get bounds '<@snapshot:eN>'
 ```
+
+When Settings or the top bar exposes locale or theme switches, record the starting selection before toggling, capture raw PNGs of the affected surfaces, and restore the original locale and theme cleanly before finishing.
 
 High-value Tauri `WKWebView` defect signals to inspect in snapshots and raw PNGs:
 
@@ -83,3 +99,4 @@ When verifying displayed history, transcripts, milestones, or cached status card
 - **Controlled React `<textarea>` and headless `set-value`**: macOS `WKWebView` may accept `AXValue` (`set-value`) on single-line `<input>` elements while returning unchanged `post_state.value == ""` on controlled React `<textarea>` inputs. Always check `post_state`; if headless text injection does not trigger React `onChange`, test the adjacent toolbar trigger button and confirm keyboard-trigger behavior directly in Phase 4 source code.
 - **Hidden/tray window (`window_without_accessibility_element`)**: if the user hides the Tauri window to the tray or moves it off-screen, `snapshot` returns `ACTION_NOT_SUPPORTED (window_without_accessibility_element)`. Report the state and ask the user to show the window instead of forcing foreground activation.
 - **Strict close-button scoping**: never search for close buttons with a broad window-wide substring like `"关闭"` or `"Close"`, because an inline popover lacking a close button will cause the selector to hit a tab-close button (`关闭标签页`) and destroy an open tab. Always scope clicks to `--root <dialog_ref>`, exact dialog-close labels, or the popover's own toggle button.
+- **Sparse AX subtree inside `<canvas>`, WebGL, or `xterm.js` panes**: native `WKWebView` does not expose canvas pixels or terminal buffer cells as individual AX nodes. Do not treat sparse child refs inside a terminal or canvas pane as a missing-UI defect; inspect container bounds (`agent-desktop get bounds`), narrow-window resize redraw behavior, and raw 2x Retina screenshots instead.

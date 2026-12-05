@@ -9,6 +9,8 @@ Applies to every visual candidate (overlap, clipping, color inversion, misalignm
 1. Confirm the observation on a **raw unannotated PNG** captured directly from the target window or viewport.
 2. Never promote a visual claim that appears only on an annotated screenshot, a downscaled thumbnail, or a window capture taken while another overlay partially covered the target.
 3. Check whether the apparent flaw is an OS-level visual convention (for example macOS overlay scrollbars hidden until scroll, or translucent window vibrancy).
+4. **Black-box rendering check (Canvas / WebGL / terminal / chart)**: judge legibility, clipping, and resize redraws directly from raw PNGs and container bounds rather than claiming missing DOM or AX child nodes.
+5. **Before/After and prototype parity check**: confirm compared raw captures share matching viewport width/height, theme, locale, and scale factor before attributing spacing or wrapping differences to a visual regression.
 
 If the visual defect disappears on the raw capture, classify the lead as **Rejected (Tool / Capture Artifact)** and record why.
 
@@ -19,8 +21,10 @@ Applies to every structural, interactive, copy, state, and visual candidate.
 1. Locate the exact rendering component, stylesheet, i18n catalog entry, or backend state producer (`file:line`).
 2. Confirm the defect is caused by shipped code rather than a verification side effect:
    - **Hover / pointer side effect**: check `onMouseEnter` / `:hover` handlers before claiming wrong initial selection (a modal opening under the resting physical cursor fires `mouseenter`).
-   - **Color / contrast / QR polarity**: inspect exact `fill`, CSS variables, or token values in code instead of guessing from compressed pixels.
+   - **Color / contrast / QR polarity**: compute WCAG AA contrast ratios from resolved CSS tokens or computed foreground/background RGB values and inspect exact `fill`/polarity in code instead of guessing from compressed pixels.
    - **Duplicate or mis-enabled controls**: inspect the exact JSX conditional predicates (`disabled={...}`, `showX`, `needsY`) and ARIA attributes (`aria-label`, `aria-hidden`, `tabIndex`).
+   - **Focus, stacking, and scroll-lock**: inspect `tabIndex`, focus-trap/focus-return handlers, `z-index`/portal layers, and body scroll-lock styles before blaming browser quirks.
+   - **Locale and media defects**: inspect i18n catalog keys for missing translations or untranslated fallbacks, and verify image/SVG `src`, aspect constraints, and `viewBox` definitions.
 3. Record exact `file:line` citations for every promoted finding so downstream fixes need zero guesswork.
 4. **Change-focused linkage**: for every `CHG-NNN` item from `references/change-scoping.md`, confirm both that the live UI matches the shipped code change and that any unexpected failure on the changed surface is actually caused by the new code rather than a hover side effect or stale persisted data.
 
@@ -50,8 +54,8 @@ Assign each adjudicated lead to exactly one bucket:
 
 - **Confirmed Bug (`VER-NNN`)**: verified by live evidence plus source code (and build-freshness check where persisted data is involved).
   - `Critical`: crash, blank/broken core view, data loss, secret exposure, or blocked primary workflow.
-  - `High`: broken interaction, unreachable primary submit/save button (e.g., offscreen non-sticky footer), severe layout collision, corrupted live output, or contradictory operational status.
-  - `Medium`: duplicate controls, major truncation at standard viewport width, undismissable persistent error banners, unlocalized raw runtime strings, or broken keyboard/screen-reader paths.
+  - `High`: broken interaction, unreachable primary submit/save button (e.g., offscreen non-sticky footer), severe layout collision, corrupted live output, unreadable WCAG AA contrast on primary text or actions, broken modal focus-trap/scroll-lock blocking keyboard users, or contradictory operational status.
+  - `Medium`: duplicate controls, major truncation at standard or narrow viewport widths, horizontal overflow on mobile/narrow viewports, multi-locale clipping or mixed-language leaks, broken images or clipped icons/SVGs, missing `focus-visible` indicators, undismissable persistent error banners, or unlocalized raw runtime strings.
   - `Low`: minor copy duplication, version-prefix formatting glitches, or minor visual inconsistency.
 - **Polish & Accessibility**: verified real code gaps with low operational risk (such as missing per-row `aria-label` context, unvirtualized long DOM lists, or minor terminology polish).
 - **Rejected / Legacy**: disproved leads (tool overlay artifacts, cursor-hover side effects, pre-fix persisted data, or intentional design choices), listed briefly with evidence so the user sees what was already vetted.

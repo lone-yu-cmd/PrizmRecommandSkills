@@ -10,14 +10,15 @@ Load this template in Phase 5 and deliver the report directly in the conversatio
 - Mode & Change Scope: <change-focused (<source and commit/feature window>) | full-app>
 - Profile: <references/profiles/<name>.md>
 - Driver & Permissions: <CLI version; permissions state; headless/viewport mode>
-- Surfaces & Probes Executed: <views/modals/tabs walked; reversible input probes tested and cleared>
+- Visual Baseline & Matrix: <design rules/tokens or prototype baseline used; viewports, locales, and themes verified>
+- Surfaces & Probes Executed: <views/modals/tabs walked; reversible input, focus, resize, locale, and theme probes tested and restored>
 - Adjudication Totals: Changes <N> (Pass <N> / Fail <N> / Manual <N> / Non-UI <N>) · Confirmed Bugs <N> (Critical <N> / High <N> / Medium <N> / Low <N>) · UX/Ergonomics/A11y <N> · Rejected/Legacy <N>
 
 ## Change Verification Matrix
 
 | Change / Feature | Surface & 1-Hop Scope | Verdict & Evidence |
 | --- | --- | --- |
-| CHG-001 · <Short title> | <Direct view/control + 1-hop entry/close regression> | PASS / FAIL (VER-001) / Needs Manual / Non-UI · <raw PNG or snapshot + `file:line`> |
+| CHG-001 · <Short title> | <Direct view/control + 1-hop entry/close regression> | PASS / FAIL (VER-001) / Needs Manual / Non-UI · <raw PNG, before/after or prototype diff, or snapshot + `file:line`> |
 
 ## A. Confirmed Bugs
 
@@ -27,7 +28,7 @@ Load this template in Phase 5 and deliver the report directly in the conversatio
 
 ## B. UX, Visual Ergonomics & Accessibility
 
-- **<Surface> — <Short title>**: <concrete layout, composer geometry, hierarchy, interactive guidance, or a11y issue + actionable redesign direction> (`path/to/file.tsx:L10-L20`).
+- **<Surface> — <Short title>**: <concrete contrast, typography, media/SVG, layout/composer geometry, responsive/i18n/theme parity, keyboard focus, Canvas legibility, or interactive guidance issue + actionable direction> (`path/to/file.tsx:L10-L20`).
 - **Companion Skill Handoff** *(only when structural visual/UX redesign is recommended)*: <concise routing note, e.g., `prizm-intro` + `frontend-design` for brand-aligned composer/workbench redesign>.
 
 ## C. Rejected Candidates & Legacy Data
@@ -41,7 +42,7 @@ Load this template in Phase 5 and deliver the report directly in the conversatio
 - **<Item>**: <why headless/read-only verification cannot close it and the exact manual check step>.
 
 ## Coverage & Not Checked
-- **Restored state**: <confirm temporary drafts cleared, opened overlays closed without touching user tabs, and window returned to starting view>.
+- **Restored state**: <confirm temporary drafts cleared, opened overlays closed without touching user tabs, original window dimensions, locale, and theme restored, and app returned to starting view>.
 - **Not checked**: <destructive actions skipped, non-UI files noted in matrix, uninspected platforms/viewports, or skipped live mutations>.
 ```
 
