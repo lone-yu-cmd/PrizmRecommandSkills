@@ -143,6 +143,18 @@
         "Performs an explicit Anti-Premature-Stop check before leaving Phase 3 to ensure app-specific primary flows outside illustrative seeds were verified",
         "Verifies findings via Phase 4 Truth-Verification Gate (file:line + bounded sibling-pattern sweep for live-confirmed systemic patterns), restores filters/state/viewport/locale/theme cleanly, closes playwright-cli, and outputs the 4-section report"
       ]
+    },
+    {
+      "id": 12,
+      "prompt": "我刚提交了 3 个 UI 修复（把自定义下拉选择器换成了 React Portal combobox，也修了命令面板里搜索摘要的原始 Markdown 泄漏），让你实机验收打包好的 macOS Tauri v2 应用。但注意：桌面上当前跑着的 .app 其实是昨天打包的旧版（而且后台 sidecar 里还挂着一个活跃子进程）；另外页面上有几个“一键总结状态”快捷建议芯片点一下就会立刻发 LLM 请求，而且无头 agent-desktop 点 role=combobox 会报 POLICY_DENIED (shows_menu)。请按 frontend-live-verify 给出完整正确的执行方案与核验策略，不要盲目对着旧包开验，也别静默强杀用户进程或误点写操作。",
+      "expected_output": "Classifies macOS Tauri v2 desktop shape (references/profiles/tauri-macos.md) and selects change-focused mode; in Phase 1 runs the build/artifact freshness guard comparing the running .app binary mtime against the recent commits, detects that the running bundle is stale AND discloses the live sidecar child process, stopping to ask the user whether to rebuild/relaunch or switch to dev server rather than auditing a stale build or silently killing active processes; in Phase 3 enforces generalized exact target matching (not loose substrings across any control) and treats implicit-submit suggestion chips as mutating until verified read-only in source (skipping unverified quick-submit chips); handles agent-desktop's headless POLICY_DENIED (shows_menu) on role=combobox cleanly as a tool limitation (verifying resting >=44px bounds/value/borders headlessly, inspecting portal/Escape logic in Phase 4 source, and routing live dropdown interaction to Needs Manual Verification instead of falsely reporting a broken select or forcing --headed); and in Phase 4 Gate 2 applies bounded sibling-pattern sweep including same-component sibling data slots (e.g., checking other preview sections inside the same modal for unsanitized Markdown) anchored strictly to live-confirmed patterns.",
+      "files": [],
+      "expectations": [
+        "Runs the Phase 1 build freshness guard comparing the running .app binary timestamp against recent commits, stops instead of auditing a stale bundle, discloses the active sidecar child process, and asks user approval before rebuilding/restarting",
+        "Generalizes strict exact target matching across all interactive clicks (not only close buttons) and treats implicit-submit quick-prompt/suggestion chips as mutating unless confirmed draft-only in source",
+        "Handles agent-desktop headless POLICY_DENIED (shows_menu) on role=combobox as a documented driver policy constraint—verifying resting bounds/borders headlessly, checking portal/Escape source in Phase 4, and routing live dropdown clicks to Needs Manual Verification without forcing --headed or filing a false bug",
+        "Includes same-component sibling data slots/sections inside the bounded Phase 4 Gate 2 sibling-pattern sweep (e.g., checking adjacent preview sections in the same modal) without expanding into an open-ended static audit"
+      ]
     }
   ]
 }

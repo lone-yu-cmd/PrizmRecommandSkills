@@ -24,6 +24,7 @@ curl -sfI "<target-url>" | head -n 5
 
 1. If neither `playwright-cli` nor local Playwright `>= 1.59` (`npx playwright cli`) is available, stop and present the install guidance from `references/prerequisite-skills.md` rather than silently installing global packages.
 2. Confirm the URL is local or non-production. If only a static build directory exists with no running server, ask the user before starting a preview server.
+3. **Static preview freshness guard (`change-focused` mode)**: when the target URL serves a static build (`vite preview`, `dist/`, or built Service Worker assets) rather than a live HMR dev server, verify that the built output timestamp is not older than the commits or diffs under verification; if stale, stop and ask the user whether to rebuild or switch to the dev server before running Phase 3.
 
 ## 4. Phase 3 Structural, Console, and Visual Walkthrough
 
