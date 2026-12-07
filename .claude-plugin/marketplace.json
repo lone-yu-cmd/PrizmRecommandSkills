@@ -1,0 +1,61 @@
+{
+  "name": "prizm-recommand-skills",
+  "owner": {
+    "name": "lone-yu-cmd"
+  },
+  "metadata": {
+    "description": "Recommended public AI agent skills organized by functional category.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "prompt-tools",
+      "displayName": "Prompt Tools",
+      "description": "需求澄清、边界契约预检与提示词诊断改写 skills。",
+      "category": "productivity",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/prompt-tools/prompt-scope",
+        "./skills/prompt-tools/prompt-rewrite"
+      ]
+    },
+    {
+      "name": "code-quality",
+      "displayName": "Code Quality",
+      "description": "未提交变更的多轮独立代码评审收敛与产品代码只读缺陷反查 skills。",
+      "category": "development",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/code-quality/review-loop",
+        "./skills/code-quality/product-bug-audit"
+      ]
+    },
+    {
+      "name": "skill-tools",
+      "displayName": "Skill Tools",
+      "description": "AI Agent Skill 静态质量审计、重构扩充优化与行为级 Eval/基准评测套件。",
+      "category": "development",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/skill-tools/skill-reviewer",
+        "./skills/skill-tools/skill-optimizer",
+        "./skills/skill-tools/skill-auditor"
+      ]
+    },
+    {
+      "name": "media-tools",
+      "displayName": "Media & Social Tools",
+      "description": "视频片内口播与关键帧深度总结、20+ 社媒短视频公开链接解析与本地归档 skills。",
+      "category": "tools",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/media-tools/prizm-video-analyzer",
+        "./skills/media-tools/social-content-parser"
+      ]
+    }
+  ]
+}

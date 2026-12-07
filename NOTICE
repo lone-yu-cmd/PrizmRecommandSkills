@@ -1,0 +1,24 @@
+PrizmRecommandSkills
+====================
+
+This repository contains skills written for this collection.
+
+Third-party code
+----------------
+
+skills/skill-tools/skill-auditor/scripts/aggregate_benchmark.py is derived from
+anthropics/skills (skills/skill-creator/scripts/aggregate_benchmark.py),
+Copyright Anthropic, licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
+
+Local changes, as required by section 4(b) of that license:
+- attribution header added
+- case and configuration discovery also accepts descriptive directory names
+  and single-run configurations (grading.json directly inside with_skill/
+  rather than inside a run-1/ level)
+- primary-before-baseline configuration ordering so old_skill baselines do
+  not invert delta signs
+- eval_name inclusion on run entries and dynamic runs_per_configuration
+  computation
+
+Everything else in this repository is original work for this collection.

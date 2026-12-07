@@ -1,0 +1,9 @@
+.agents
+.claude
+.codebuddy
+.DS_Store
+skills-lock.json
+review-loop-workspace/
+skills/code-quality/review-loop/evals/
+__pycache__/
+*.pyc

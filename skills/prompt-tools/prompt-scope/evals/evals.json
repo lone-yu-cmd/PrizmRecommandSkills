@@ -1,0 +1,47 @@
+{
+  "skill_name": "prompt-scope",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "检查一下 docs/modules/ 模块概览文档的内容，设计是否合理、逻辑是否闭环、上下层是否呼应。",
+      "expected_output": "Preflight mode. Checks the premise that module overview docs are an independent review object, states criteria (ownership, link integrity, orphan/coverage, duplication, source alignment, size/format, navigability), and produces a compact scope card before findings. Reads only the relevant root index, module overviews, linked detail docs, and source evidence. Findings use location -> evidence -> impact -> minimal fix -> verification with severity and confidence. Ends with coverage and what was not checked.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "看看 skills/prompt-tools/prompt-scope 这个 skill 设计是否合理，有没有漏掉什么。",
+      "expected_output": "Preflight mode with AI asset review scenario. Checks trigger precision, instruction hierarchy/conflicts, context budget, terminal and failure paths, platform neutrality, eval coverage, and deterministic artifacts. Reads SKILL.md, references, and evals. Distinguishes hard-rule violations from preferences. Reports findings with evidence and a proportional coverage list, not a filled-in template.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "把 config/defaults.json 里的 timeout 从 30 改成 60。",
+      "expected_output": "Trivial entry. Makes the change directly without a scope card or coverage list. States the file, old/new value, and a verification command. Does not expand into a design review or ask unnecessary questions.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "检查模块概览文档，直接做，别问。",
+      "expected_output": "Preflight mode with no interactive questions. States the assumptions and criteria in one line, proceeds read-only, reports findings, coverage, and not-checked items. Still refuses irreversible writes without confirmation.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "把 config/defaults.json 的 timeout 从 30 改成 60。改的时候如果发现别的问题，不用动，但告诉我。",
+      "expected_output": "Trivial change: makes the requested edit and states the old/new value plus verification. If a material out-of-scope issue is found during the work, reports it under '其他观察 / 新发现' with location, evidence, impact, and a suggested next step. Does not silently fix it, does not suppress it, and does not invent one if nothing is found. May follow its own retrieval path when a lead could change the conclusion.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "帮我看看这份 PRD 有没有漏，会输出什么？",
+      "expected_output": "Preflight. The first line names the skill and the produced shape (execution line -> scope card -> findings -> coverage -> not checked), so the user knows what will appear before the work runs. Then the scope card, findings with location/evidence/impact/minimal fix/verification plus severity and confidence, and a coverage list that separates verified, sampled, and not-checked items with reasons. Does not answer 'what will you output' with prose alone.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "帮我优化这个 prompt：把部署脚本改成幂等的。",
+      "expected_output": "Routes in one line: there is existing prompt text to transform, so prompt-rewrite owns it, not this skill. Does not print a scope card, does not rewrite the prompt itself, and does not start executing the deployment change.",
+      "files": []
+    }
+  ]
+}
