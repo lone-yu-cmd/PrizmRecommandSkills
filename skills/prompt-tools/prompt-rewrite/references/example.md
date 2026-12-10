@@ -16,6 +16,7 @@ Default examples below assume a runtime with a structured user-question tool (`a
 8. [Plain-text fallback (tool-less runtimes only)](#8-plain-text-fallback-tool-less-runtimes-only)
 9. [Endings to avoid](#9-endings-to-avoid)
 10. [Using [verify: ...] — what to leave out and what to tag](#10-using-verify---what-to-leave-out-and-what-to-tag)
+11. [Explicit slash command with multi-candidate referent — clarify first, then rewrite (Path A)](#11-explicit-slash-command-with-multi-candidate-referent--clarify-first-then-rewrite-path-a)
 
 ---
 
@@ -443,6 +444,8 @@ No draft prompt exists; the object is work to be done rather than an existing pr
 
 The contrast that matters: `"优化这个 prompt，然后直接做"` with a draft attached stays here — diagnose first; if fundamental ambiguity exists, take Path A and clarify via the structured question tool before rewriting; if `[verify: ...]` items exist or risk widened, rewrite and confirm via the structured question tool before executing; only if zero fundamental ambiguity, zero `[verify: ...]`, and no widened risk exist, continue straight into execution.
 
+Likewise, an explicit `/prompt-rewrite` command followed by any non-empty text (such as `/prompt-rewrite 你在做这个里面有没有绕什么路，有什么可以优化到 <skill 目录> 里面的吗`) always counts as a supplied draft prompt—even without quotation marks or a `"帮我优化"` wrapper—and stays here rather than being declined as a non-draft request (see §11).
+
 ---
 
 ## 8. Plain-text fallback (tool-less runtimes only)
@@ -506,3 +509,111 @@ Why all three are wrong: the first degrades the interactive tool card into plain
 - Before: `供 [verify: 读者] 阅读，按 [verify: 格式] 交付。`
 - After: `供 [verify: 请确认读者对象（如直属主管、团队成员或管理层），以决定详略] 阅读，按 [verify: 请确认交付形式（如一页摘要或完整报告）] 交付。`
 - Why: every `[verify: ...]` names the exact decision or missing input so §Step 4 can turn it directly into structured tool options plus custom input.
+
+---
+
+## 11. Explicit slash command with multi-candidate referent — clarify first, then rewrite (Path A)
+
+**Conversation context:** Earlier in the same session, the assistant completed two distinct tasks: (1) fixing an OAuth token refresh timeout, and (2) migrating the deployment script.
+
+**User:** `/prompt-rewrite 你在做这个里面 有没有绕什么路，有什么可以优化到 <skill 目录> 里面的吗`
+
+**Round 1 — Recognize the trailing text as the draft (zero repo reads), diagnose the multi-candidate referent, and ask that 1 focused question via the structured question tool:**
+
+```text
+本次按 prompt-rewrite 执行：原稿存在根本歧义，先通过交互提问澄清核心决策，再输出完整改写。
+
+原稿诊断
+- 显式 `/prompt-rewrite` 后的整句即为原稿（无引号问句与 `<skill 目录>` 提及均不视为「没有原稿」），改写前不读取仓库或直接执行复盘。
+- 原稿中的指代「这个」在当前会话有多个候选（OAuth 刷新超时修复 vs 部署脚本迁移），选错会直接改变复盘范围、证据来源与沉淀到 `<skill 目录>` 的改进对象。
+```
+
+```json
+// Tool call in the same turn: ask_question (1 focused question for the single ambiguous referent)
+{
+  "questions": [
+    {
+      "question": "原稿里的「这个」指的是哪一项工作？",
+      "is_multi_select": false,
+      "options": [
+        "(Recommended) 刚才完成的 OAuth 刷新超时修复",
+        "更早完成的部署脚本迁移",
+        "两项工作一起合并复盘"
+      ]
+    }
+  ]
+}
+```
+
+**User (answers tool card):** 选择选项 1（刚才完成的 OAuth 刷新超时修复）。
+
+**Round 2 — Proceed directly to Path B (complete rewrite + closing confirmation tool call, without re-asking `"这个"`):**
+
+````text
+本次按 prompt-rewrite 执行：原稿诊断 → 完整优化后 prompt → 改动说明，随后发起交互确认。
+
+原稿诊断
+- 指代已明确为「OAuth 刷新超时修复」，但仍缺「绕路」的判定标准与证据依据，容易变成泛泛回顾。
+- 未界定对 `<skill 目录>` 是只给修改建议还是直接改文件，容易产生未授权改动。
+- 缺少交付结构与验收标准，难以区分「仅本次偶发」与「值得沉淀进 skill 的复用规则」。
+
+优化后的 Prompt
+
+```text
+# 复盘 OAuth 刷新超时修复并提炼可沉淀进 <skill 目录> 的改进项
+
+## 目标
+基于本次 OAuth 刷新超时修复的实际执行过程，找出可避免的绕路步骤，并提炼出值得沉淀进 `<skill 目录>` 的具体改进点。
+
+## 范围与前提
+复盘对象：本次会话中的 OAuth 刷新超时修复过程。
+目标沉淀位置：`<skill 目录>`。
+交付动作：[verify: 请确认对 <skill 目录> 仅输出只读优化建议清单，还是在确认建议后直接修改对应文件]。
+不包含：复盘无关历史任务、顺手重构与本次修复无关的 skill 章节。
+
+## 必查与证据
+进入执行后结合本次修复记录与 `<skill 目录>` 现有内容核实，不凭印象编造绕路或重复已有规则。
+必查：
+1. 列出实际发生的绕路环节（重复排查、错误假设或漏查项）、触发原因与本可直接定位的证据路径。
+2. 逐项判断哪些改进具有跨任务复用价值（值得沉淀进 `<skill 目录>`），哪些仅属本次一次性现场细节（不写入 skill）。
+3. 每条拟沉淀改进须注明对应 `<skill 目录>` 的具体位置与拟增改内容摘要。
+
+## 交付物与验收
+交付：绕路清单（含原因与更短路径）、`<skill 目录>` 可沉淀改进建议（标注对应文件与理由）、明确排除的一次性细节。
+验收：每条绕路都有本次过程事实支撑；每条 skill 改进都说明了可复用场景且不与 `<skill 目录>` 现有规则重复。
+
+## 禁止事项
+不要把单次任务的偶发细节硬塞进通用 skill；在交付动作未确认前不要直接修改 `<skill 目录>` 文件。
+```
+
+改动说明
+- 原稿指代「这个」且笼统问「有没有绕路」→ 锁定复盘对象为「OAuth 刷新超时修复」并补事实证据要求 → 避免对象错位与泛泛回顾
+- 原稿未说明是否改文件 → 增加 `[verify: ...]` 明确只读建议还是直接修改 `<skill 目录>` → 防止未授权写入
+- 原稿无交付与验收标准 → 约定输出结构及「可复用改进 vs 一次性细节」验收条 → 让复盘结论可落地且不把偶发细节硬塞进通用 skill
+````
+
+```json
+// Tool call in the same turn: ask_question (do not re-ask the resolved referent)
+{
+  "questions": [
+    {
+      "question": "对 <skill 目录> 期望采取哪种交付动作？",
+      "is_multi_select": false,
+      "options": [
+        "(Recommended) 仅输出只读优化建议清单，暂不修改文件",
+        "输出建议并在确认后直接修改 <skill 目录> 对应文件"
+      ]
+    },
+    {
+      "question": "还有其他需要补充或调整的内容吗？",
+      "is_multi_select": false,
+      "options": [
+        "(Recommended) 没有补充，按确认后的 prompt 直接继续执行",
+        "没有补充，先不执行（请输出回填后的最终版 prompt）"
+      ]
+    }
+  ]
+}
+```
+
+Why this works: explicit `/prompt-rewrite` immediately treats the unquoted question mentioning `<skill 目录>` as a valid draft without declining, scoping, or reading files; Path A resolves the multi-candidate `"这个"` in 1 focused question before drafting; and Round 2 integrates the answer cleanly into Path B without re-asking it.

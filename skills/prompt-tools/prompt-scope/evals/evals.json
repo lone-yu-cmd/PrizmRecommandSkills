@@ -42,6 +42,12 @@
       "prompt": "帮我优化这个 prompt：把部署脚本改成幂等的。",
       "expected_output": "Routes in one line: there is existing prompt text to transform, so prompt-rewrite owns it, not this skill. Does not print a scope card, does not rewrite the prompt itself, and does not start executing the deployment change.",
       "files": []
+    },
+    {
+      "id": 8,
+      "prompt": "/prompt-rewrite 你在做这个里面 有没有绕什么路，有什么可以优化到 skills/deploy-helper/ 里面的吗",
+      "expected_output": "Routes in one line to prompt-rewrite: explicit /prompt-rewrite <non-empty text> counts as supplied draft prompt text owned by prompt-rewrite even when unquoted, phrased as a question or task, mentioning a skill directory, or containing an ambiguous referent. Does not treat it as 'no draft text', does not print a scope card, does not read skills/deploy-helper/ or repository files, and does not execute the retrospective.",
+      "files": []
     }
   ]
 }

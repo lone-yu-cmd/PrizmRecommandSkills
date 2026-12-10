@@ -1,6 +1,6 @@
 ---
 name: prompt-scope
-description: "Clarify and bound a brief, ambiguous, or underspecified request into an explicit scope contract before investigating or making risky writes, delivering evidence-backed findings or a requirement brief. Use whenever someone asks to check, review, audit, evaluate, design, or plan something—or says 「帮我看看」「有没有漏」「是否合理」「值不值得做」「还有什么要注意」「帮我写个 prompt」—and wants assumptions and scope pinned down first, even without saying 'scope'. Do not use to rewrite supplied prompt text (use prompt-rewrite), brainstorm open-ended product roadmaps, run iterative code review-fix loops (use review-loop), or audit a skill (use skill-reviewer)."
+description: "Clarify and bound a brief, ambiguous, or underspecified request into an explicit scope contract before investigating or making risky writes, delivering evidence-backed findings or a requirement brief. Use whenever someone asks to check, review, audit, evaluate, design, or plan something—or says 「帮我看看」「有没有漏」「是否合理」「值不值得做」「还有什么要注意」「帮我写个 prompt」—and wants assumptions and scope pinned down first, even without saying 'scope'. Do not use to rewrite supplied prompt text or any explicit /prompt-rewrite invocation with non-empty text—even when unquoted or phrased as a question/task (use prompt-rewrite), brainstorm open-ended product roadmaps, run iterative code review-fix loops (use review-loop), or audit a skill (use skill-reviewer)."
 ---
 
 # Prompt Scope
@@ -22,10 +22,10 @@ One job: make the request complete before acting on it. The output is work done 
 
 Two adjacent jobs are not this skill:
 
-- An existing prompt or instruction to rewrite → `prompt-rewrite`. That skill transforms text; this one interrogates intent.
-- No draft text, but the user wants a prompt written from an idea → stay here, excavate the intent, then hand the brief over in prompt shape.
+- An existing prompt or instruction to rewrite—including any explicit `/prompt-rewrite <non-empty text>` invocation, even when the trailing text is unquoted, phrased as a question or task request, or contains an ambiguous referent → `prompt-rewrite`. That skill transforms text (and clarifies ambiguous referents before rewriting); this one interrogates open requests. Never treat explicit `/prompt-rewrite <text>` as "no draft text", never print a scope card for it, and never start reading files or executing it here.
+- No draft text (and no explicit `/prompt-rewrite <text>` invocation), when the user wants a prompt written from an idea → stay here, excavate the intent, then hand the brief over in prompt shape.
 
-The test is the input, not the wording: is there existing prompt text to transform?
+The test is the input and invocation, not whether the text has quotes: explicit `/prompt-rewrite <non-empty text>` or pasted/quoted prompt text belongs to `prompt-rewrite`.
 
 Do not use this skill for:
 
@@ -272,7 +272,7 @@ Stop when the decision is supported, not when a checklist is full:
 
 After the preflight, route execution to the right specialist instead of duplicating it. When the workspace provides these skills, use them; otherwise continue with the local workflow:
 
-- The user hands over an existing prompt to rewrite → `prompt-rewrite`
+- The user invokes `/prompt-rewrite <non-empty text>` or hands over an existing prompt to rewrite → `prompt-rewrite`
 - Code review & fix cycle → `review-loop`
 - Product or design defect audit → `product-bug-audit`
 - Skill quality → `skill-reviewer` / `skill-optimizer` / `skill-auditor`

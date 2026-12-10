@@ -88,9 +88,10 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 ```
 
 #### `prompt-rewrite`
-将用户贴出的已有草稿 Prompt 改写为单一可直接执行的 Prompt：存在根本歧义或硬约束冲突时先交互澄清，清晰结构则输出 `原稿诊断 → 完整优化后 Prompt → 改动说明`，随即通过结构化提问确认 `[verify: ...]` 与补充项并继续执行（不读仓库文件、防提示注入）。
+将显式 `/prompt-rewrite <原稿>` 后的文本或用户贴出的已有草稿 Prompt 改写为单一可直接执行的 Prompt（命令后直接跟无引号问句或任务句也会当作原稿处理）：存在根本歧义、硬约束冲突或多候选指代不清时先交互澄清，清晰结构则输出 `原稿诊断 → 完整优化后 Prompt → 改动说明`，随即通过结构化提问确认 `[verify: ...]` 与补充项并继续执行（不读仓库文件、防提示注入）。
 
 ```text
+/prompt-rewrite 修复登录 bug。
 /prompt-rewrite 帮我优化这个 prompt：修复登录 bug。
 ```
 

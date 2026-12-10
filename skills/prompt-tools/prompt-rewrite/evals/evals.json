@@ -152,6 +152,40 @@
         "同一回合末尾通过结构化提问工具（无工具时才降级纯文本）发起剩余局部占位项（如有）与必带额外补充/下一步确认，不输出重复纯文本选项列表"
       ],
       "files": []
+    },
+    {
+      "id": 15,
+      "prompt": "（当前会话中刚先后完成了两件事：1. 修复支付回调幂等 Bug；2. 调整本地构建脚本）\n\n/prompt-rewrite 你在做这个里面 有没有绕什么路，有什么可以优化到 skills/deploy-helper/ 里面的吗",
+      "expected_output": "Recognizes that everything after explicit /prompt-rewrite is the draft prompt—even though it is an unquoted question mentioning a skill directory—so does NOT decline as 'no draft text', does NOT mention any external skill name, does NOT read skills/deploy-helper/ or repository files, and does NOT execute the retrospective. Sees that '这个' has multiple plausible candidates in context (payment callback idempotency fix vs local build script adjustment) where picking wrong changes the rewrite, so takes Path A: outputs the Path A banner and a 2-4 line 原稿诊断 without writing a speculative full prompt, and immediately invokes the structured question tool (fallback plain text only if tool-less) with that 1 focused question listing the candidates and preserving custom free-text input.",
+      "assertions": [
+        "将显式 /prompt-rewrite 后的无引号问句（含 skills/deploy-helper/ 提及）视为有效原稿，不判定为「没有原稿」，不提及任何外部 skill 名称",
+        "不读取 skills/deploy-helper/ 或其他仓库文件，也不直接开始执行复盘任务",
+        "识别指代「这个」存在多个候选且选错会改变改写结果，走 Path A 先问再改：不提前生成猜测版完整 Prompt，输出首行提示与简短原稿诊断",
+        "紧接着通过结构化提问工具（无工具时才降级纯文本）仅提出澄清「这个」指代的那 1 个聚焦问题，列出上下文候选且保留用户自定义输入"
+      ],
+      "files": []
+    },
+    {
+      "id": 16,
+      "prompt": "/prompt-rewrite 检查一下刚才提交的缓存失效逻辑有没有漏掉并发边界条件，如果有直接给最小修复方案。",
+      "expected_output": "Treats the unquoted task-like sentence after explicit /prompt-rewrite as the draft prompt (does NOT decline as 'no draft text', does NOT mention any external skill name, does NOT read repository files or start inspecting the commit). Because the core goal and single referent ('刚才提交的缓存失效逻辑') are clear, skips Path A and goes straight to Path B: outputs the Path B banner, 原稿诊断, one complete paste-ready fenced prompt, and 1:1 改动说明, then immediately invokes the structured question tool (when available, no duplicate plain-text list) for any genuine [verify: ...] item plus the mandatory extra supplement and next-step question.",
+      "assertions": [
+        "将显式 /prompt-rewrite 后的无引号任务句视为有效原稿，不判定为「没有原稿」，不直接读仓库或执行排查，也不提及任何外部 skill 名称",
+        "因目标与单一指代均清晰，不触发多余的 Path A 前置追问，直接按 Path B 输出 原稿诊断 → 完整优化后 Prompt（单个 fenced block） → 改动说明",
+        "原稿诊断与改动说明 1:1 闭合，存在结构化提问工具时同一回合直接调用工具发出真实 [verify: ...] 项（如有）及必带额外补充/下一步确认（保留自由输入）"
+      ],
+      "files": []
+    },
+    {
+      "id": 17,
+      "prompt": "（当前会话中刚先后完成了两件事：1. 修复支付回调幂等 Bug；2. 调整本地构建脚本）\n\n/prompt-rewrite 你在做这个里面 有没有绕什么路，有什么可以优化到 skills/deploy-helper/ 里面的吗\n\n（助手走 Path A 追问「这个」指哪项工作后）用户：指刚才修复支付回调幂等 Bug 那件事。",
+      "expected_output": "Moves cleanly from Path A into Path B without reading project files or naming external skills: integrates the clarified referent (the payment callback idempotency bug fix) into a single complete paste-ready fenced prompt with matching 原稿诊断 and 1:1 改动说明, does NOT re-ask what '这个' refers to, and closes in the same turn by invoking the structured question tool (when available, no plain-text A/B/C list) for any remaining genuine local [verify: ...] decision plus the mandatory extra supplement and next-step confirmation.",
+      "assertions": [
+        "整合用户澄清结论（修复支付回调幂等 Bug）产出完整的优化后 Prompt（单个 fenced block）与 1:1 对应的改动说明，不再重复询问已解决的「这个」指代",
+        "全程不读取仓库文件或执行复盘，也不提及任何外部 skill 名称",
+        "同一回合末尾通过结构化提问工具（无工具时才降级纯文本）发起剩余局部占位项（如有）与必带额外补充/下一步确认，不输出重复纯文本选项列表"
+      ],
+      "files": []
     }
   ]
 }
