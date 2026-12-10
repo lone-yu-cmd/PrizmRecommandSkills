@@ -35,7 +35,7 @@ Use the slug, not a number, when you cite a dimension in the report — numbers 
 2. `progressive-disclosure` — is each block at the right loading level: flow control in the body, procedural detail in `references/`, deterministic work in `scripts/`
 3. `conditional-content` — low-frequency content loading unconditionally; framework/platform branches that should be one reference file each
 4. `redundancy` — the same concept in two sections, body repeating the description, body and reference overlapping
-5. `instruction-style` — MUST/NEVER density without rationale, imperative form, over-specific rules that stop the model from generalizing, contradictions
+5. `instruction-style` — MUST/NEVER density without rationale, imperative form, over-specific rules that stop the model from generalizing, legacy-draft & revoked-source residue (mixed terms, patched prohibitions, edit-history prose), contradictions
 6. `description-triggering` — does the description state what and when, is it pushy enough, does it cover the body's "when to use" scenarios and core domain terms
 7. `reference-health` — files over 300 lines without a table of contents, orphans, paths in the body that do not exist
 8. `examples` — realistic input/output pairs versus token-heavy demonstrations of the obvious

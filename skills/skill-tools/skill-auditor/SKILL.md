@@ -180,12 +180,13 @@ Empty feedback means that case looked fine. Weight the specific complaints — a
 
 ## Phase 3 — Iterate
 
-Before editing the skill, apply four improvement principles:
+Before editing the skill, apply five improvement principles:
 
 - **Generalize from feedback** — fix underlying principles rather than adding narrow single-case patches that overfit the 2–3 test prompts.
 - **Read transcripts, not just outputs** — cut instructions that cause wasted tool loops or unproductive detours.
 - **Explain why** — replace rigid all-caps `MUST`/`NEVER` rules with rationale so the model generalizes cleanly.
 - **Promote repeated helpers** — when multiple test runs independently write similar helper code, bundle it once in `scripts/` and point the skill to it.
+- **Rewrite from current truth, not prior drafts** — skills load from their full current text every run with no legacy callers; when dropping a premise, source, tool, or term, rewrite affected passages cleanly using one consistent vocabulary across `SKILL.md`, `references/`, `description`, and verdict terms, delete removed sources instead of adding "do not open/call X" prohibitions, and omit edit-history prose from the skill text.
 
 1. Apply the changes the feedback points at
 2. Rerun everything into `iteration-<N+1>/`, baselines included

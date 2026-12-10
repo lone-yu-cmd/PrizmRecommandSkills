@@ -89,7 +89,19 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 - How to detect: Scan for patterns like quoted file paths (`"report.xlsx"`), hardcoded identifiers, or instructions that read like "the user will provide X in format Y" when the skill should handle multiple formats. Also look for chains of narrow `if/then` rules that could be replaced by a general principle with an explanation of *why*.
 - The fix is usually to replace the specific instruction with the general principle + rationale, so the model can adapt: instead of "ALWAYS name output `report_final.docx`", write "Name the output to match the user's input filename, because downstream tools expect filename consistency."
 
-**Common false positives**: Section headers like "## Hard Rule" that use strong language for legitimate guardrails (scope boundaries, safety constraints) are acceptable. The issue is when MUST is used for stylistic preferences or minor operational details. Output format templates that use specific field names as a specification (not an example) are also acceptable.
+**Sub-check: Legacy-draft & revoked-source residue** — Patching a skill to stay compatible with an earlier draft or external material instead of rewriting affected passages from current truth. Skills load from their full current text every run with no legacy callers, so residual wording wastes tokens and confuses execution.
+
+- Warning threshold: ≥ 1 instance of any of the following across `SKILL.md`, `references/`, or `description`:
+  - **Revoked-source prohibition**: a negative instruction telling the model not to open a specific link/page or call a specific tool solely to patch around a removed dependency, instead of deleting the source and stating the current operational fact (e.g., `"Source is the QA wiki page. Do not open that page or call wiki-search."`).
+  - **Mixed old/new terminology**: partial relabeling where two terms or verdict/conclusion words for the same concept coexist across `SKILL.md`, `references/`, or `description`.
+  - **Edit-history commentary**: prose inside the skill text explaining why the skill changed, what a prior draft said, or what external source/tool it previously depended on.
+- Error threshold: Mixed old/new verdict words or leftover legacy instructions directly contradict current rules and can cause the model to emit invalid outputs or follow a dropped step.
+- How to detect: Compare terminology and conclusion/verdict tokens across `description`, `SKILL.md`, and every `references/*.md` file; scan negative directives (`"do not open"`, `"do not call"`, `"no longer read"`) for references to specific external URLs, pages, or tools that either contradict a residual source mention or would not plausibly be consulted or invoked unless the skill named them (including standalone revocation phrasing); scan for change-log phrasing (`"previously"`, `"used to"`, `"changed from"`, `"formerly"`, `"updated to stop using"`) describing the skill's own past drafts.
+- The fix: rewrite the affected passage cleanly from scratch using one terminology set, delete the revoked source completely while stating any remaining gap as current executable fact, and move change rationales out of the skill text.
+
+**Common false positives**:
+- Section headers like `"## Hard Rule"` that use strong language for legitimate guardrails (scope boundaries, safety constraints), and output format templates using fixed field names as specifications rather than examples.
+- Legitimate runtime safety or scope prohibitions against actions a model would plausibly take on its own (e.g., `"Do not run git push"`, `"Do not modify files in read-only mode"`), near-miss negative routing clauses in frontmatter `description`, and skills whose user-facing domain is migrating legacy code or configurations.
 
 ## 6. Description Triggering
 

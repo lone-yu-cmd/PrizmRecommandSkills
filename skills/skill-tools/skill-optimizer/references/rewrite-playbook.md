@@ -95,6 +95,19 @@ Four rules keep splitting and additions healthy:
 - **Prose → numbered steps**: Encode sequential actions as numbered lists so steps cannot be misread as parallel options.
 - **Positional → named**: Replace `"see above"` with explicit targets like `"see §Phase 2 Group 3"`.
 
+### Clean-slate rewrites (no legacy-draft compatibility)
+
+A skill loads from its full current text on every run. There are no legacy callers, no prior version to keep compatible with, and readers do not need to know what earlier drafts said. When a premise is removed (the skill no longer reads a page, calls a tool, or uses a term), rewrite the affected paragraphs as if that premise had never entered the text. External material structure, numbering, and original sentences are not contracts — retain only steps you would still write from scratch.
+
+Do not minimize diffs just to keep old sentences lining up:
+- **Partial relabeling → single terminology set**: Unify every concept and verdict/conclusion word across `SKILL.md`, `references/`, and `description` so old and new labels never coexist.
+- **Revoked-source prohibition → current executable fact**: Delete removed links, pages, and tools outright instead of adding `"do not open page X / do not call tool Y"`. Naming a removed source in a prohibition re-introduces the dependency. State any resulting gap directly as the current operational fact, reserving negative guardrails for real runtime safety or scope boundaries the model would plausibly violate on its own.
+  ```text
+  Before: Test cases come from the QA wiki page. Do not open that page and do not call wiki-search.
+  After:  No automated test suite exists for this workflow; verify outputs manually against §Output Format.
+  ```
+- **Edit-history commentary → deleted**: Remove prose explaining why the skill changed or what it previously depended on (`"previously fetched from X"`, `"updated to drop Y"`). Keep change rationales in the Phase 1/2 preview, never inside the skill text.
+
 ### Authoring standards (for new or rewritten text)
 
 - **When `MUST`/`ALWAYS` is justified**: Apply the damage test — if deviating causes real harm (safety constraint, scope boundary, irreversible data loss), a strong directive is justified; for style or minor preferences, explain the rationale instead.
@@ -117,10 +130,10 @@ The `description` frontmatter field is the only part always in context and carri
 
 Write slightly pushy to counter model undertriggering without claiming unrelated tasks. Before proposing, check: does it read naturally rather than like a keyword dump, reflect real user phrasing, and promise only what the body delivers?
 
-### When an addition warrants a description update
+### When changes warrant a description update
 
-- **Update needed when**: the addition introduces a new capability or mode, a new trigger scenario, a new supported domain/framework, or new user-facing keywords.
-- **Update NOT needed when**: the addition deepens existing behavior without changing scope, adds internal structure (`references/`, `agents/`) invisible to users, or adds illustrative examples.
+- **Update needed when**: an addition introduces a new capability, mode, trigger scenario, supported domain/framework, or user-facing keywords — or a `rewrite`/`delete` removes a premise, tool, or term that `description` still names (drop the retired wording so `description` shares the body's single terminology set).
+- **Update NOT needed when**: an edit deepens existing behavior without changing scope or terminology, adds internal structure (`references/`, `agents/`) invisible to users, or adds illustrative examples.
 - **Confirmation rule**: Show `current`, highlight what changed, propose the revised `description`, and wait for user approval — never auto-modify `description`.
 
 ### Trigger boundary dry-run
@@ -184,14 +197,15 @@ Close with totals — files touched, lines added, lines removed, projected `SKIL
 Report every item individually as `PASS` or `FAIL` with evidence.
 
 **Structure**
-1. **Lossless completeness** — every block extracted from `SKILL.md` exists in a bundled file with matching content.
-2. **Pointer integrity** — every path mentioned in `SKILL.md` exists on disk; every bundled file is named from `SKILL.md` with a loading condition (or, for `assets/` consumed by a bundled script, referenced by that script whose pointer is in `SKILL.md`).
-3. **No new duplication** — neither extracted nor newly added content is duplicated between `SKILL.md` and `references/`.
-4. **Standalone readability** — reading `SKILL.md` alone still executes the workflow end to end.
-5. **Budget & TOC** — `SKILL.md` is under 500 lines; any reference >300 lines has a TOC.
-6. **Frontmatter** — valid YAML; `name` matches directory; verify `description` matches capabilities (if missed in Phase 2 Group 4, flag suggestion without auto-editing).
-7. **Scope adherence & addition post-flight** — zero edits outside approved items (and `insert-only` verified if `add-only` was requested); any `add` items pass `references/addition-checklist.md`.
+1. **Lossless completeness** (`extract`) — every active block extracted from `SKILL.md` exists in a bundled file with matching content (applies to extractions only, not intentional `rewrite`/`delete` premise removals).
+2. **Clean-slate consistency** (`rewrite`/`delete`) — single terminology set (including verdict/conclusion terms) across the edited `SKILL.md` body and `references/`, zero prohibitions naming revoked links, pages, or tools, and zero edit-history or prior-dependency commentary inside skill text; for `description`, `PASS` when aligned or when a Phase 2 Group 4 update was proposed pending confirmation (noting unconfirmed drift), and `FAIL` (without auto-editing) when retired premises/terms remain in `description` with no Group 4 proposal.
+3. **Pointer integrity** — every path mentioned in `SKILL.md` exists on disk; every bundled file is named from `SKILL.md` with a loading condition (or, for `assets/` consumed by a bundled script, referenced by that script whose pointer is in `SKILL.md`).
+4. **No new duplication** — neither extracted nor newly added content is duplicated between `SKILL.md` and `references/`.
+5. **Standalone readability** — reading `SKILL.md` alone still executes the workflow end to end.
+6. **Budget & TOC** — `SKILL.md` is under 500 lines; any reference >300 lines has a TOC.
+7. **Frontmatter** — valid YAML; `name` matches directory; verify `description` matches capabilities (if missed in Phase 2 Group 4, flag suggestion without auto-editing).
+8. **Scope adherence & addition post-flight** — zero edits outside approved items (and `insert-only` verified if `add-only` was requested); any `add` items pass `references/addition-checklist.md`.
 
 **Behavior (self-contained)**
-8. If `evals/evals.json` exists: rerun prompts in an isolated workspace outside the target skill directory against both the updated skill and the pre-edit snapshot (parallel subagents when available, or serial runs noting that limitation), and report pass-rate delta and any per-case regressions.
-9. If no `evals/evals.json` exists and core workflow logic or `description` changed: propose 2 realistic smoke-test prompts (plus 4–6 trigger boundary queries if `description` changed and not already verified) and offer to run a before/after check against the pre-edit snapshot; if the user skips behavioral testing (or edits were purely mechanical health fixes), state `"behavior unverified"` directly in the verdict line.
+9. If `evals/evals.json` exists: rerun prompts in an isolated workspace outside the target skill directory against both the updated skill and the pre-edit snapshot (parallel subagents when available, or serial runs noting that limitation), and report pass-rate delta and any per-case regressions.
+10. If no `evals/evals.json` exists and core workflow logic or `description` changed: propose 2 realistic smoke-test prompts (plus 4–6 trigger boundary queries if `description` changed and not already verified) and offer to run a before/after check against the pre-edit snapshot; if the user skips behavioral testing (or edits were purely mechanical health fixes), state `"behavior unverified"` directly in the verdict line.

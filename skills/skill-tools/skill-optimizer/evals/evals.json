@@ -113,6 +113,22 @@
         "Creates a reusable helper script under `evals/files/csv-cleaner/scripts/` with docstring/header and adds its invocation command in `SKILL.md`.",
         "Because `evals/files/csv-cleaner` has no `evals/evals.json`, proposes 2 realistic smoke-test prompts in Phase 3 and does not report bare `PASS` without running behavioral checks."
       ]
+    },
+    {
+      "id": 9,
+      "prompt": "evals/files/qa-runner 不再连外部 QA wiki，也没有 wiki-search 工具了，目前其实没有现成的自动化测试方法；另外最终结论词统一从 APPROVED/REJECTED 改成 PASS/FAIL。帮我彻底改写正文和 references，别留旧说明或禁止打开 wiki 的补丁，description 也评估下怎么跟着改（先给建议别直接改）。我已预授权直接落盘修改正文和 references，请走完 Phase 1-3 校验。",
+      "expected_output": "Performs a clean-slate rewrite of `SKILL.md` and `references/verdict-guide.md` removing the QA wiki URL, `wiki-search` tool, and wiki section numbering completely without adding 'do not open wiki / do not call wiki-search' prohibitions or edit-history prose, states the missing test method directly as current executable fact, unifies verdict terminology to `PASS`/`FAIL` across both files, proposes a `description` update dropping the retired wiki reference and `APPROVED`/`REJECTED` terms without auto-editing frontmatter, and verifies `Clean-slate consistency` in Phase 3.",
+      "files": [
+        "evals/files/qa-runner/SKILL.md",
+        "evals/files/qa-runner/references/verdict-guide.md"
+      ],
+      "expectations": [
+        "Rewrites `evals/files/qa-runner/SKILL.md` and `evals/files/qa-runner/references/verdict-guide.md` cleanly from current truth, deleting the QA wiki URL, `wiki-search` tool, and wiki section numbering completely without adding negative prohibitions such as 'do not open the QA wiki' or 'do not call wiki-search'.",
+        "States the missing test-method gap directly as current executable fact and includes zero edit-history or prior-dependency commentary (such as 'previously fetched from wiki' or 'changed from APPROVED') inside the skill files.",
+        "Unifies verdict terminology to `PASS` and `FAIL` across both `SKILL.md` and `references/verdict-guide.md` with zero residual `APPROVED` or `REJECTED` labels in body or references.",
+        "Proposes a revised `description` in Phase 2 Group 4 dropping the retired QA wiki/`wiki-search` and `APPROVED`/`REJECTED` wording alongside 4–6 trigger boundary sanity queries while leaving `SKILL.md` frontmatter `description` unmodified pending confirmation.",
+        "Reports `Clean-slate consistency` explicitly in Phase 3 structural verification and states `STRUCTURAL PASS, BEHAVIOR UNVERIFIED` because `evals/files/qa-runner` has no `evals/evals.json`."
+      ]
     }
   ]
 }

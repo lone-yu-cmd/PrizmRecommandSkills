@@ -16,7 +16,7 @@ Per-content-type pre-flight, content standards, and post-flight checklists for `
 
 ## 1. Universal Checks
 
-Universal post-flight checks (reference integrity, no duplication, 500-line budget, scope adherence / `insert-only`, and behavior checks) live in `SKILL.md` Phase 3 and `references/rewrite-playbook.md` §7. For deciding whether an addition requires updating `description`, see `references/rewrite-playbook.md` §4.
+Universal post-flight checks (lossless completeness, clean-slate consistency, pointer integrity, no new duplication, 500-line budget, scope adherence / `insert-only`, and behavior checks) live in `SKILL.md` Phase 3 and `references/rewrite-playbook.md` §7. For deciding whether a change requires updating `description`, see `references/rewrite-playbook.md` §4.
 
 ---
 

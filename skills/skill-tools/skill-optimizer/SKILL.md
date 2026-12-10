@@ -54,7 +54,11 @@ Diagnose on two tracks, prioritizing real execution evidence whenever available:
 | 5 | fix | script health | scripts/check.sh | Missing execute bit (`chmod +x`) |
 ```
 
-**Conflict & orphan handling:** If a requested `add` contradicts or invalidates an existing line, pair the `add` with an explicit `rewrite` or `delete` item explaining the causal link. When scope is locked to `add-only`, stop before drafting, quote the conflicting line, and offer the two real options — keep the existing line and weaken the addition, or replace the existing line — so the author chooses explicitly. Also list any orphan file discovered under `references/`, `agents/`, `scripts/`, or `assets/` in the Phase 1 table (`delete` vs `wire a conditional pointer`) so the author resolves it before Phase 2.
+**Conflict, premise-removal & orphan handling:**
+- If a requested `add` contradicts or invalidates an existing line, pair it with an explicit `rewrite` or `delete` explaining the causal link.
+- When a premise, external source, tool, or term is dropped or replaced, plan clean-slate `rewrite`/`delete` items across every affected surface (`SKILL.md`, `references/`, `description`, and verdict/conclusion terms) rather than minimal-diff patches.
+- When scope is locked to `add-only` or `disclosure-only`, stop before drafting, quote the conflicting line, and ask the author to either keep the lock and narrow the change or expand scope.
+- List any orphan file under `references/`, `agents/`, `scripts/`, or `assets/` in the Phase 1 table (`delete` vs `wire a conditional pointer`) for resolution before Phase 2.
 
 **New-content outlines** *(include only when the list contains `add` items)*: Outline what each addition covers and cite the reference standard justifying its placement and shape.
 
@@ -91,6 +95,7 @@ For each `rewrite` item:
 3. Delete guidance that changes nothing or wastes tokens without improving output (default model behavior, repeated emphasis, negligible edge cases).
 4. Resolve contradictions — keep the one reflecting author intent and drop the other, or ask when genuinely ambiguous.
 5. Treat output format definitions as fixed specifications, not variable examples.
+6. **Rewrite clean-slate when a premise changes** (patterns and examples in `references/rewrite-playbook.md` §3): never preserve compatibility with a prior draft or source-material structure — use one terminology set (including verdict/conclusion terms) across `SKILL.md`, `references/`, and `description`; delete revoked sources/tools outright instead of adding "do not open/call X" prohibitions and state any gap as current executable fact; and keep edit-history rationale in the Preview gate rather than inside the skill text.
 
 Include `before → after` pairs in the Preview gate so the author can accept or reject each rewrite; author intent outranks style rules.
 
@@ -98,7 +103,7 @@ Include `before → after` pairs in the Preview gate so the author can accept or
 
 Build `description` in four parts: what the skill does, when to use it (including body scenarios missing from metadata), natural user keywords, and near-miss negatives. Keep it slightly pushy to counter undertriggering without overselling onto unrelated tasks.
 
-When an `add` introduces a new capability, mode, trigger scenario, or domain, consult `references/rewrite-playbook.md` §4 and include a proposed description update in the Preview gate. Always show `current` vs `proposed` (line by line) alongside **4–6 trigger boundary sanity queries** (2–3 realistic should-trigger + 2–3 tricky near-miss negatives) and wait for confirmation — never auto-modify `description`.
+When an `add` introduces a new capability, mode, trigger scenario, or domain — or a `rewrite`/`delete` retires a premise, tool, or term mentioned in metadata — consult `references/rewrite-playbook.md` §4 and include a proposed description update in the Preview gate so `description` drops obsolete terms and matches the body's single terminology set. Always show `current` vs `proposed` (line by line) alongside **4–6 trigger boundary sanity queries** (2–3 realistic should-trigger + 2–3 tricky near-miss negatives) and wait for confirmation — never auto-modify `description`.
 
 ### Group 5 — Health fixes (`fix` / `delete`)
 
@@ -121,7 +126,8 @@ Wait for go-ahead (merged with Phase 1 for small targeted edits, or skipped when
 ### Structure (always)
 
 Verify every item and report PASS or FAIL with concrete evidence:
-- **Lossless completeness** (`extract`) — every line removed from the body exists in a bundled file
+- **Lossless completeness** (`extract`) — every active line moved out of the body exists in a bundled file (applies to extractions only, not intentional `rewrite`/`delete` premise removals)
+- **Clean-slate consistency** (`rewrite`/`delete`) — single terminology set (including verdict/conclusion terms) across the edited `SKILL.md` body and `references/`, zero prohibitions naming revoked links, pages, or tools, and zero edit-history or prior-dependency commentary inside skill text; for `description`, `PASS` if aligned or if a Phase 2 Group 4 update was proposed pending confirmation (note the unconfirmed drift), and `FAIL` (without auto-editing) if retired premises/terms remain in `description` with no Group 4 proposal
 - **Pointer integrity** — every path named in the body exists; every bundled file (including newly created ones) is pointed to from the body with a loading condition (or, for `assets/` consumed by a bundled script, referenced by that script whose pointer is in `SKILL.md`)
 - **No new duplication** — added or extracted content does not duplicate body or other references
 - **Standalone readability** — `SKILL.md` still reads top-to-bottom as a complete workflow
@@ -145,9 +151,10 @@ Verdict is strictly one of three:
 ## Failure modes
 
 - Overfitting a one-off failure into a brittle, case-specific rule instead of a reusable principle
+- Preserving compatibility with a prior draft or external material via minimal diffs — leaving old and new terms coexisting across `SKILL.md`/`references/`, patching a removed source with "do not open/call X" prohibitions, or writing change-history explanations into the skill text
 - Chasing cosmetic formatting tweaks (paragraph word counts, minor table widths) that do not improve execution
 - Adding unrequested sections, capabilities, or examples during a refactoring run
-- Silently editing or deleting conflicting pre-existing lines under `add-only` scope instead of quoting the line and asking the author to choose
+- Silently editing or deleting conflicting pre-existing lines under `add-only` or `disclosure-only` scope instead of quoting the line and asking the author to choose
 - Extracting so aggressively that `SKILL.md` becomes a hollow table of contents, or splitting into many thin reference files
 - Auto-modifying `description` without user confirmation
 - Reporting `PASS` from structural checks alone without running behavioral checks
@@ -157,6 +164,6 @@ Verdict is strictly one of three:
 
 ## Resources
 
-- `references/rewrite-playbook.md` — thresholds, budget math, progressive disclosure, evidence-first & anti-overfitting standards, description construction & trigger dry-run, health fixes, preview format, verification checklist. Load in Phase 1 and keep open through Phase 3.
+- `references/rewrite-playbook.md` — thresholds, budget math, progressive disclosure, evidence-first & anti-overfitting standards, clean-slate rewrites, description construction & trigger dry-run, health fixes, preview format, verification checklist. Load in Phase 1 and keep open through Phase 3.
 - `references/structure-patterns.md` — directory anatomy, reference/agent/script/asset templates, domain-variant pattern, naming conventions. Load in Phase 1 or Phase 2 whenever adding or extracting files outside `SKILL.md` or splitting domain variants.
 - `references/addition-checklist.md` — pre-flight, content standards, and post-flight checklists per addition type (`section`, `reference`, `agent`, `script`, `asset`, `example`). Load in Phase 2 before writing and Phase 3 during verification whenever the change list includes `add` items.
