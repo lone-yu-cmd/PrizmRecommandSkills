@@ -47,6 +47,7 @@ When the user provided known bugs, issues, or an existing backlog in Phase 1:
    - `sibling-of:<known-id>` — distinct defect in a different path or component that shares the same root mistake or affected journey as `<known-id>` (or synthetic `KNOWN-NN`) — keep in `Findings`, noting the link.
    - `already-tracked:<known-id>` — duplicates a supplied bug with no material new root cause or severity impact; **omit from new `Findings`** and record only in `## Deduplicated Against Known Bugs`.
 3. Apply the same check to `needs-verification` suspects so `already-tracked:<known-id>` issues are excluded from `## Needs Verification` and recorded only in `## Deduplicated Against Known Bugs`.
+4. **Prior Coverage Manifest Targeting (when supplied)**: if the caller passes the previous round's `## Coverage & Not Checked` manifest (specifically `Skimmed / uninspected modules`), prioritize deep-reading those previously uninspected modules and 1-hop coupled neighbors of recent edits rather than randomly re-scanning already deep-read files. This turns multi-round incremental audits into deterministic coverage completion while still checking changed code for regressions and sibling patterns.
 
 ---
 
@@ -115,10 +116,7 @@ Before rendering Phase 5 (zero file writes, zero installs):
 
 ### Guidance Output Rules
 - **If `review-loop` is installed**: emit a short note under `## Companion Review Guidance` reminding the user that `review-loop` is installed and ready if they later fix confirmed defects (or save the report to a tracked file for iterative refinement); do not invoke it automatically.
-- **If `review-loop` is NOT installed**: finish the audit normally without blocking, confirm explicitly that false-positive verification followed the `Review Mode` recorded in `## Audit Summary`, and display the exact installation command verbatim under `## Companion Review Guidance` (never execute it yourself):
-  ```bash
-  npx skills add https://github.com/lone-yu-cmd/PrizmRecommandSkills
-  ```
+- **If `review-loop` is NOT installed**: finish the audit normally without blocking, confirm explicitly that false-positive verification followed the `Review Mode` recorded in `## Audit Summary`, and note under `## Companion Review Guidance` that the user may optionally install the companion `review-loop` skill from the same skill collection (`code-quality`) or their host's skill catalog—without hardcoding external download URLs or executing any installer.
 
 ---
 
@@ -169,17 +167,17 @@ Use this exact structure so humans can triage directly and downstream planning t
 - `<known-id>`: matched/excluded as `already-tracked` because <evidence>, OR kept related finding `AUDIT-NNN` as `sibling-of:<known-id>` because <distinct surface/impact>.
 
 ## Coverage & Not Checked
-- **Inspected surfaces & files**: <key routes, screens, handlers, models, middlewares inspected>
+- **Deep-read surfaces & files**: <key routes, screens, handlers, models, middlewares, and exact files deeply inspected end-to-end>
+- **Skimmed / uninspected modules (priority targets for next Entry A pass)**: <modules, sub-packages, or secondary surfaces not yet deeply inspected, or `None — full target scope deep-read`>
 - **Lenses applied**: <active lens slugs> (Skipped as N/A for shape: <skipped slugs or none>)
-- **Not checked / limits**: <uninspected modules if scoped, or runtime-only behavior unverified when no live instance existed>
+- **Runtime / env limits**: <runtime-only behavior, external dependencies, or OS-specific paths unverified statically when no live instance existed>
 
 ## Companion Review Guidance
-<!-- Render the matching branch based on §5 Read-Only Availability Check, matching the user's language while keeping field names and install command verbatim: -->
+<!-- Render the matching branch based on §5 Read-Only Availability Check, matching the user's language while keeping field names verbatim: -->
 <!-- Branch A (installed): -->
 - `review-loop` is installed. Once you fix confirmed findings (or save this report into a tracked file for iterative refinement), you can run `review-loop` to verify uncommitted changes before committing.
 <!-- Branch B (not installed): -->
-- False-positive verification for this audit followed `<Review Mode from Audit Summary>`. `review-loop` is not currently installed; if you want multi-round independent review-and-fix verification after implementing fixes (or iterating on a saved report file), install it with:
-  `npx skills add https://github.com/lone-yu-cmd/PrizmRecommandSkills`
+- False-positive verification for this audit followed `<Review Mode from Audit Summary>`. `review-loop` is not currently installed; if you want multi-round independent review-and-fix verification after implementing fixes (or iterating on a saved report file), you can optionally install the companion `review-loop` skill from the same skill collection (`code-quality`) or your host's skill catalog.
 ```
 
 ---

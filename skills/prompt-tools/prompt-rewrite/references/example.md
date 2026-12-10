@@ -144,7 +144,7 @@ Why this works: structural contradiction is resolved before drafting a speculati
 修复登录失败问题，同时不改变其他登录路径的行为。
 
 ## 范围与前提
-[verify: 请确认具体报错现象和出现环境（如测试/生产、对应账号或复现步骤）]
+[verify: 请确认具体报错现象和出现环境（如本地/测试或生产环境、脱敏报错信息或复现步骤）]
 近期变更与受影响范围进入排查后自行核实，不靠猜测。
 包含：登录入口、会话创建、错误返回。
 不包含：注册流程、权限模型重构、无关登录路径的改写。
@@ -182,7 +182,7 @@ Why this works: structural contradiction is resolved before drafting a speculati
       "question": "请确认具体报错现象和出现环境：",
       "is_multi_select": false,
       "options": [
-        "(Recommended) 本地 / 测试环境复现（先从本地日志与测试账号排查）",
+        "(Recommended) 本地 / 测试环境复现（先从本地日志与复现步骤排查）",
         "仅线上 / 生产环境出现（需先只读核查线上报错日志）"
       ]
     },
@@ -211,9 +211,9 @@ Why this shape: the core goal ("fix a login bug") is clear and only the environm
 
 1. 复现：从本地错误日志和最近的登录相关提交入手，确认最小复现路径。
 2. 最近变更：比对登录入口、会话创建、错误返回三处的改动。
-3. 假设：先列两个替代假设（凭据校验、会话写入），分别说明如何排除。
+3. 假设：先列两个替代假设（身份校验、会话写入），分别说明如何排除。
 
-如果排查中需要特定测试账号或完整报错堆栈，我会再直接向你索取。
+如果排查中需要复现步骤、环境版本、脱敏后的完整报错堆栈或请求 ID，我会再请你补充。
 ```
 
 What makes this correct:
@@ -452,7 +452,7 @@ Use this plain-text format **only** when the active runtime does not provide any
 ```text
 交互确认
 1. **请确认具体报错现象和出现环境：**
-   - A. 本地 / 测试环境复现（先从本地日志与测试账号排查）（推荐）
+   - A. 本地 / 测试环境复现（先从本地日志与复现步骤排查）（推荐）
    - B. 仅线上 / 生产环境出现（需先只读核查线上报错日志）
    - C. 其他：请直接输入你的具体报错文本、环境或复现步骤
 2. **还有其他需要补充或调整的内容吗？**
