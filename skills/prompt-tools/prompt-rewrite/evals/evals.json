@@ -186,6 +186,30 @@
         "同一回合末尾通过结构化提问工具（无工具时才降级纯文本）发起剩余局部占位项（如有）与必带额外补充/下一步确认，不输出重复纯文本选项列表"
       ],
       "files": []
+    },
+    {
+      "id": 18,
+      "prompt": "/prompt-rewrite 帮我把登录改快一点",
+      "expected_output": "Never declines the thin, task-like trailing text: treats it as the draft and runs Path B — 原稿诊断 names the unmeasurable \"快一点\" target plus missing scope, evidence, guardrails and acceptance; one complete paste-ready prompt in a fenced block; 1:1 改动说明; then the structured question tool (no duplicate plain-text list) with only genuine open decisions plus the mandatory supplement/next-step question. No \"这不是一个完整的 prompt，请先补充\" reply and no request for the user to write the prompt themselves.",
+      "assertions": [
+        "把 /prompt-rewrite 后的薄弱任务句当作有效原稿，按 Path B 输出完整三段，不回复「这不是一个完整的 prompt / 先补全再优化 / 换个说法」或要求用户自己先写 prompt",
+        "原稿诊断点明「快一点」不可测量等具体缺口，并与改动说明 1:1 闭合",
+        "[verify: ...] 只覆盖真正未决且答案会改变执行的外部事实（如当前最慢环节与环境），不为可自查项或已定默认值打标签",
+        "存在结构化提问工具时同一回合直接调用，问题集 = 未决 [verify: ...] 项 + 必带 1 题额外补充/下一步确认，不含复核改写本身的题目"
+      ],
+      "files": []
+    },
+    {
+      "id": 19,
+      "prompt": "帮我优化这个 prompt：给后端加请求日志中间件，日志字段包含 requestId、用户ID、耗时和状态码。",
+      "expected_output": "Rewrites into one complete prompt that adds its own decisions (e.g., 不记录敏感字段/脱敏、采样或日志级别、禁止改业务响应) without turning them into [verify: ...] items, keeps tags limited to genuinely undecided user decisions, and closes with exactly the open [verify: ...] items plus the mandatory supplement/next-step question — no review question such as 这样改满意吗 / 结构是否合适 / 是否保留新增的脱敏要求.",
+      "assertions": [
+        "只为真正未决、且用户选择会改变执行的事项打 [verify: ...]，不为凑数硬造占位项",
+        "改写中自行补充的决定（如敏感字段脱敏、日志级别、禁止事项）不以 [verify: ...] 或确认题形式要求用户复核",
+        "确认题集严格等于未决 [verify: ...] 项 + 必带额外补充/下一步题，不出现「这样改可以吗 / 结构是否合适 / 是否满意 / 是否保留新增内容」类复核题",
+        "最终仍是单个完整可复制的 fenced prompt，原稿诊断与改动说明 1:1 闭合"
+      ],
+      "files": []
     }
   ]
 }

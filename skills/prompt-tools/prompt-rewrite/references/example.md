@@ -17,6 +17,7 @@ Default examples below assume a runtime with a structured user-question tool (`a
 9. [Endings to avoid](#9-endings-to-avoid)
 10. [Using [verify: ...] — what to leave out and what to tag](#10-using-verify---what-to-leave-out-and-what-to-tag)
 11. [Explicit slash command with multi-candidate referent — clarify first, then rewrite (Path A)](#11-explicit-slash-command-with-multi-candidate-referent--clarify-first-then-rewrite-path-a)
+12. [Thin or wish-like text — still a draft, rewrite it (Path B)](#12-thin-or-wish-like-text--still-a-draft-rewrite-it-path-b)
 
 ---
 
@@ -505,6 +506,11 @@ Why all three are wrong: the first degrades the interactive tool card into plain
 - After: `必查：进入排查后检查登录模块最近的 git 提交与相关测试，不靠猜测。`
 - Why: facts inside the repo, logs, or git history can be inspected after §Step 4 without asking the user.
 
+**Don't tag — a choice the rewrite already made (review, not decision):**
+- Before: `[verify: 请确认这样的章节结构是否合适]` / `[verify: 是否保留新增的验收标准]` / `[verify: 这样改是否满意]`
+- After: no tag at all — the structure, the added acceptance criteria, and the wording are the rewrite's own output; the user can still overturn any of it through the custom free-text input.
+- Why: these ask the user to audit your work after you finished it. A tag only earns its place if the user's answer changes what the executor does *and* you could not have decided it yourself.
+
 **Tag clearly — genuine local user decision or missing external fact:**
 - Before: `供 [verify: 读者] 阅读，按 [verify: 格式] 交付。`
 - After: `供 [verify: 请确认读者对象（如直属主管、团队成员或管理层），以决定详略] 阅读，按 [verify: 请确认交付形式（如一页摘要或完整报告）] 交付。`
@@ -617,3 +623,92 @@ Why all three are wrong: the first degrades the interactive tool card into plain
 ```
 
 Why this works: explicit `/prompt-rewrite` immediately treats the unquoted question mentioning `<skill 目录>` as a valid draft without declining, scoping, or reading files; Path A resolves the multi-candidate `"这个"` in 1 focused question before drafting; and Round 2 integrates the answer cleanly into Path B without re-asking it.
+
+---
+
+## 12. Thin or wish-like text — still a draft, rewrite it (Path B)
+
+The skill is active (user invoked it, or it was selected for a handed-over draft) and the text that follows is thin, task-like, or not yet a prompt. That is a diagnosis, never a reason to decline.
+
+**User:** `/prompt-rewrite 帮我把登录改快一点`
+
+````text
+本次按 prompt-rewrite 执行：原稿诊断 → 完整优化后 prompt → 改动说明，随后发起交互确认。
+
+原稿诊断
+- "快一点"没有可测量的基准，无法判定改到什么程度算完成。
+- 未说明范围，容易顺手改到无关的登录路径或前端渲染。
+- 没有证据要求，容易凭直觉加缓存或索引而不确认瓶颈。
+- 没有禁止项与验收，无法防止用牺牲正确性换速度。
+
+优化后的 Prompt
+
+```text
+# 优化登录链路性能
+
+## 目标
+缩短登录链路的响应耗时，同时不改变登录结果与既有安全校验。
+
+## 范围与前提
+包含：登录接口、会话创建及相关数据库/缓存调用。
+不包含：注册流程、权限模型重构、前端视觉改版。
+[verify: 请确认当前最慢的环节与环境（如登录接口 P95 变慢、首屏等待、仅特定区域用户），以决定优化方向]
+
+## 必查与证据
+先测量再改动，不靠直觉加缓存或索引。
+必查：
+1. 登录链路各阶段耗时分布（网络、鉴权、数据库、会话写入），标明瓶颈所在。
+2. 现有缓存、连接池与索引配置，以及它们为何未生效。
+3. 改动前后的对照数据，用同一环境同一压测条件采集。
+
+## 交付物与验收
+交付：瓶颈定位结论、最小改动、改动前后耗时对照。
+验收：目标环节耗时下降且登录成功率、错误码与安全校验行为不变；既有登录测试全绿。
+
+## 禁止事项
+不要用降低安全校验、放宽限流或吞掉错误来换取速度；不要改与登录无关的模块。
+```
+
+改动说明
+- 原稿「快一点」→ 补可测量的目标环节与改动前后对照 → 否则无法判定是否达标
+- 原稿无范围 → 划定登录链路与非目标 → 限定爆炸半径
+- 原稿无证据要求 → 要求先测出瓶颈再改 → 避免猜测式优化
+- 原稿无禁止项 → 禁止牺牲安全与正确性 → 防止指标的代价转嫁给用户
+````
+
+```json
+// Tool call in the same turn: ask_question (only the open decisions + the mandatory closing question)
+{
+  "questions": [
+    {
+      "question": "当前最慢的环节和环境是哪一种？",
+      "is_multi_select": true,
+      "options": [
+        "(Recommended) 登录接口本身变慢（服务端耗时）",
+        "首屏/交互等待明显（前端或网络）",
+        "仅特定区域或特定运营商用户变慢"
+      ]
+    },
+    {
+      "question": "还有其他需要补充或调整的内容吗？",
+      "is_multi_select": false,
+      "options": [
+        "(Recommended) 没有补充，按确认后的 prompt 直接继续执行",
+        "没有补充，先不执行（请输出回填后的最终版 prompt）"
+      ]
+    }
+  ]
+}
+```
+
+**Wrong endings for the same input:**
+
+```text
+这不是一个完整的 prompt，请先补充目标、范围、验收标准再让我优化。
+```
+
+```text
+这更像一个任务需求而不是提示词，建议你直接描述清楚要做什么。
+```
+
+Why both are wrong: the text existed and was the draft; "not a prompt yet" is the diagnosis for `原稿诊断`, not an entry decision. Declining forces the user to write the prompt themselves — exactly what they asked the skill to do.
