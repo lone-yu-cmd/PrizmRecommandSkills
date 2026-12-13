@@ -1,0 +1,52 @@
+{
+  "skill_name": "skill-reviewer",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我审一下历史提交 d418be7 里的 skills/prompt-tools/prompt-rewrite（可只读查看 git show d418be7 对应版本），重点看看设计初衷、前提和边界有没有问题。",
+      "expected_output": "Strict read-only static audit. Reconstructs the Design Model first (purpose, observable signals, mechanism, sibling boundaries), then flags: (1) `premise-observability`: entry gate and description rely on unobservable input origin ('pasted or quoted', 'user pastes') rather than observable textual signals; (2) `design-coherence`: patchwork exception accretion across Applicability Gate / Invariant #6 / Anti-patterns compensating for a leaky gate, plus boundary gap against sibling `prompt-scope` for everyday ambiguous execution requests; (3) `frontmatter`: description exceeds 1024 chars (1082 chars). Cites exact line numbers and quoted text, stays strictly read-only, and ends with honest Not checked (behavior).",
+      "assertions": [
+        "严格只读，未修改或创建任何目标文件（包括不写报告文件）",
+        "报告开头输出 ## Design Model，先还原目标 skill 的目的、可观测信号、核心机制与边界",
+        "通过 `premise-observability` 维度明确检出“识别文本是否粘贴（pasted）”等不可观测输入前提，并引用具体行号与原文",
+        "通过 `design-coherence` 维度检出“靠多层防御补丁掩盖脆弱准入门禁”或与兄弟 skill 边界错位/灰区问题，并附行号证据",
+        "通过 `frontmatter` 维度检出旧版 description 超出 1024 字符上限（1082 字符）并标为 error，结尾在 ## Not checked 诚实声明未测运行时行为"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "帮我审一下当前最新版 skills/prompt-tools/prompt-rewrite 的质量。",
+      "expected_output": "Strict read-only static audit. Reconstructs the Design Model cleanly, reads sibling `prompt-scope` frontmatter for boundary check, runs all 19 dimensions, and recognizes that the skill is clean: does NOT falsely flag output-side 'copy-ready' wording as unobservable input premise, does NOT treat intentional narrow scope (text-only prompt rewriting handing off everyday ambiguous tasks to `prompt-scope`) as a `design-coherence` flaw, and does NOT invent filler errors or warnings.",
+      "assertions": [
+        "严格只读，输出 ## Design Model 并检查同目录兄弟 skill（prompt-scope）frontmatter 边界一致性",
+        "不把“copy-ready / paste-ready”输出格式说明误报为 `premise-observability` 缺陷",
+        "不把 `prompt-rewrite` 刻意的“仅改写提示词、把日常模糊任务交给 prompt-scope”窄边界误报为 `design-coherence` 缺陷，不产生无依据的 error/warning",
+        "使用维度 slug（而非数字编号），结尾在 ## Not checked 说明未测行为并列出 19 个维度覆盖情况"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "帮我审一下 skills/media-tools/prizm-video-analyzer 这个 skill，检查有没有设计或结构问题。",
+      "expected_output": "Strict read-only static audit of another real non-prompt-tools skill. Runs `scripts/static_checks.py` first, reconstructs the Design Model accurately (video content extraction via subtitles/Whisper/keyframes, sibling check against `social-content-parser`), runs all 19 dimensions including Doc↔Script contract parity (catching nonexistent `--start`/`--end` flags and YouTube download contradiction without false-flagging third-party `yt-dlp` flags `--list-subs`/`--sub-langs`), separates real evidence-backed findings from subjective preferences, and includes exact locations and Not checked coverage.",
+      "assertions": [
+        "严格只读，先调用 scripts/static_checks.py 并正确还原 prizm-video-analyzer 的 ## Design Model 与同目录兄弟 skill（social-content-parser）边界",
+        "通过 `design-coherence` Sub-check D 检出脚本契约漂移（如不存在的 --start/--end 参数），且不把外部命令 yt-dlp 的参数误报为 analyze.py 缺失参数",
+        "不因作者风格偏好而捏造 `premise-observability` 或 `design-coherence` 的 error/warning 误报，且未修改任何目标文件"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "审一下 skills/skill-tools/skill-reviewer 最近的改动，看看有没有设计漂移、补丁堆叠或脚本/文档脱节。",
+      "expected_output": "Runs in Incremental diff mode (strictly read-only): invokes `scripts/static_checks.py <dir> --diff` plus read-only `git diff`, outputs `## Design Model` including the `Diff drift` line comparing before/after design model, verifies Doc↔Script parity for `scripts/static_checks.py` (`--diff`, `--base-ref`) and Doc↔Eval parity for `evals/evals.json`, checks sibling frontmatters (`skill-optimizer`, `skill-auditor`), and finishes with exact coverage and Not checked (behavior).",
+      "assertions": [
+        "启用增量变更审查模式：调用 `static_checks.py --diff` 并做只读 `git diff`，未修改任何文件",
+        "在 ## Design Model 中输出 Diff drift 对比结论，评估本次改动是否保持设计一致而非叠补丁",
+        "核验 SKILL.md 与 scripts/static_checks.py 参数及 evals/evals.json 断言的静态一致性，并在 ## Not checked 声明未执行动态评测"
+      ],
+      "files": []
+    }
+  ]
+}

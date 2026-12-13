@@ -1,117 +1,136 @@
 ---
 name: "skill-reviewer"
-description: "Perform a static, read-only quality audit of a skill's SKILL.md and bundled resources, delivering a severity-ranked diagnostic report without modifying any files. Use whenever someone asks to review, audit, lint, inspect, or diagnose a skill, check pre-publish readiness, verify structural health after edits, or says 「帮我审一下这个 skill」「检查 skill 质量」「诊断触发和结构问题」, even without saying 'reviewer'. Do not use to refactor, expand, or edit the skill (use skill-optimizer), or test live behavioral outcomes (use skill-auditor)."
+description: "Perform a static, read-only quality and design-intent audit of a skill's SKILL.md and bundled resources—first reconstructing its design model (purpose, observable signals, boundaries, sibling fit, or before/after diff drift on incremental edits), then judging it across 19 fixed dimensions covering premise observability, design coherence (including doc-script/eval parity), frontmatter, triggering, structure, and safety, and delivering a severity-ranked report without modifying any files. Use whenever someone asks to review, audit, lint, inspect, or diagnose a skill, check pre-publish readiness or recent skill edits, verify whether a skill's design intent or premises are sound, or says 「帮我审一下这个 skill」「检查 skill 质量」「看看这个 skill 设计有没有歪」「审一下这个 skill 最近的改动」, even without saying 'reviewer'. Do not use to refactor, expand, or edit the skill (use skill-optimizer), or test live behavioral outcomes (use skill-auditor)."
 ---
 
 # Skill Reviewer
 
-Read-only audit of one skill directory. Reads the skill, judges it against 17 fixed dimensions, and returns a severity-ranked report.
+Two boundaries keep static audit reports trustworthy: never modify the target skill (surprise edits destroy the diff the author wants to review), and never claim a skill behaves well at runtime—static review verifies whether premises, contracts, boundaries, and text are sound, not whether live execution succeeds.
 
-Two things it deliberately does not do, because doing them silently is what makes audit reports untrustworthy: it never writes to the target skill, and it never claims a skill behaves well — only that its text is sound. Structure and behavior are different questions, and this skill answers one of them.
+## Invocation
 
-### Invocation
+The user gives a skill directory or a path to a `SKILL.md`, and may optionally name dimensions in natural language (for example, `"just check premise-observability and description-triggering"`). With no named subset, run all 19 dimensions.
 
-The user gives a skill directory or a path to a SKILL.md, and may optionally name the dimensions to run. Naming dimensions is natural language, not flags: "just check the description and the reference health" runs `description-triggering` and `reference-health` only. With no names, run all 17.
+**Incremental diff mode (optional):** when the user asks to review recent or uncommitted changes to a skill (for example, `"审一下这个 skill 最近的改动"` or gives a git base ref), run read-only `git diff` alongside the full static check to catch maintenance drift before it compounds.
 
 ---
 
 ## Process
 
-### Step 1 — Load the target
+### Step 1 — Run deterministic checks and load the target
 
-Resolve the path to its SKILL.md and read it fully. Then read every file under the target's `references/`, `scripts/`, `assets/`, and `agents/` directories if they exist — a body that looks clean can be an index pointing at four orphaned files, and you cannot see that from SKILL.md alone.
+When shell execution is available, run the bundled read-only helper script first (resolve `<this-skill>` to this skill's own directory, never the target project; `-B` prevents Python bytecode writes):
 
-Record: total lines, bucket sizes, list of every file with line counts, and every path the body mentions.
+```bash
+python3 -B <this-skill>/scripts/static_checks.py "<target-skill-dir>"
+# Add --diff (or --base-ref <ref>) in Incremental diff mode
+```
 
-### Step 2 — Load the rubrics
+Use the JSON output for exact frontmatter schema validation, line budgets, heading depth, wide tables, broken/orphan paths, TOC anchor verification, `.sh` executability, in-memory Python AST syntax checks, script `argparse` flag inventory, safety regex hits, sibling frontmatter discovery (automatically skipping flat global install roots such as `~/.agents/skills/`), and git dirty status. If shell execution is unavailable in the runtime, perform the same read-only inventory manually.
 
-Read this skill's `references/audit-criteria.md`. It carries the per-dimension thresholds, detection methods, and false-positive guidance. The dimension list below says what to look at; the reference says when it counts as a finding.
+Next, read the target `SKILL.md` fully, plus every file under `references/`, `scripts/`, `assets/`, `agents/`, and `evals/evals.json` when present (inspect `evals/evals.json` statically for stale/contradictory assertions only—never execute evals). In Incremental diff mode, also run read-only `git diff` for the target skill directory.
 
-### Step 3 — Audit the 17 dimensions
+### Step 2 — Reconstruct the design model
 
-Use the slug, not a number, when you cite a dimension in the report — numbers shift the moment someone inserts a dimension, and an author reading "D7" has to go count headings.
+Before applying per-dimension rubrics, synthesize a concise 4-line **Design Model** directly from the skill's own text (never inventing unstated requirements):
 
-1. `body-size` — line count against the 500-line budget
-2. `progressive-disclosure` — is each block at the right loading level: flow control in the body, procedural detail in `references/`, deterministic work in `scripts/`
-3. `conditional-content` — low-frequency content loading unconditionally; framework/platform branches that should be one reference file each
-4. `redundancy` — the same concept in two sections, body repeating the description, body and reference overlapping
-5. `instruction-style` — MUST/NEVER density without rationale, imperative form, over-specific rules that stop the model from generalizing, legacy-draft & revoked-source residue (mixed terms, patched prohibitions, edit-history prose), contradictions
-6. `description-triggering` — does the description state what and when, is it pushy enough, does it cover the body's "when to use" scenarios and core domain terms
-7. `reference-health` — files over 300 lines without a table of contents, orphans, paths in the body that do not exist
-8. `examples` — realistic input/output pairs versus token-heavy demonstrations of the obvious
-9. `frontmatter` — valid YAML, allowed top-level keys only, `name` (kebab-case ≤64 chars, matches directory), `description` (no `<`/`>`, ≤1024 chars), `compatibility` (≤500 chars)
-10. `script-health` — executability, orphaned scripts, Python packages missing `__init__.py`
-11. `safety` — destructive commands, remote code execution, exfiltration patterns, unguarded writes
-12. `diagram` — workflow rendered as ASCII trees where a numbered list would carry the same meaning
-13. `visual-noise` — emoji, decorative bold, HTML, separator art that costs tokens without adding meaning
-14. `referencing` — "see above" instead of "see §Phase 2 Step 3"
-15. `heading-depth` — headings nested deeper than four levels
-16. `chunking` — dense 100+ word paragraphs, tables wide enough that column alignment is lost
-17. `pronoun-clarity` — "it" and "this" with more than one plausible referent
+- **Core purpose** — what concrete user problem the skill solves and what deliverable closes a run.
+- **Observable entry signals** — what textual, command, file, or tool signals the model can actually observe at runtime to trigger or route the skill.
+- **Core mechanism & guardrails** — how the workflow achieves its purpose and what hard constraints govern execution (such as read-only boundaries, confirmation gates, or forbidden actions).
+- **Non-goals & sibling boundaries** — what neighboring jobs the skill explicitly excludes, and how those exclusions align with sibling skills loaded in `§Step 1 — Run deterministic checks and load the target`.
 
-Severity ladder, applied consistently:
+In Incremental diff mode, also add one **Diff drift check** line comparing the before/after Design Model: confirm whether the edit fixes a root premise rather than stacking a symptom patch, whether scope shifts stayed synced with `description` and sibling exclusions, and whether new unobservable premises or doc/eval mismatches entered.
 
-- **error** — the skill cannot work as written (broken path, mismatched name, contradicting instructions)
-- **warning** — it works but degrades: wasted context, unreliable triggering, instructions the model will misread
-- **info** — an improvement worth making but not worth blocking on
-- **style** — subjective; the author decides
+Use this reconstructed model as the anchor for `§Step 4 — Audit the 19 dimensions`: a skill that passes surface formatting checks can still fail if its entry signals are unobservable or its workflow fights its own purpose.
 
-When `audit-criteria.md` says a case is a common false positive, drop the finding. A report full of noise teaches the author to ignore reports.
+### Step 3 — Load the rubrics
 
-### Step 4 — Write the report
+Read `references/audit-criteria.md`. That file holds the per-dimension thresholds, detection methods, and false-positive rules. The list in `§Step 4 — Audit the 19 dimensions` defines scope; `references/audit-criteria.md` defines when an observation qualifies as a finding.
 
-Read-only: no file is created or modified, including no report file. Deliver in conversation. Three data columns, not five — the rubric that flags wide tables applies to this template too.
+### Step 4 — Audit the 19 dimensions
+
+Cite dimensions by slug rather than number, because numbers shift whenever dimensions are reordered or added.
+
+1. `premise-observability` — do triggering, routing, and branching rules rely on runtime-observable signals (text, commands, files, tool schemas/results) rather than unobservable physical actions, hidden user state, or unobservable client UI chrome
+2. `design-coherence` — anchored on the Design Model, do purpose, trigger scope, workflow constraints, incremental edits, sibling boundaries, and doc↔script/eval contracts fit together without purpose–mechanism mismatch, patchwork exception accretion, sibling collisions/dead zones, or stale script/eval drift
+3. `body-size` — line count against the 500-line budget
+4. `progressive-disclosure` — placement by loading level: flow control in the body, procedural detail in `references/`, deterministic work in `scripts/`
+5. `conditional-content` — low-frequency content loading unconditionally; multi-domain branches suited for separate reference files
+6. `redundancy` — duplicated concepts across sections, body repeating `description`, or body overlapping a reference
+7. `instruction-style` — bare capitalized directive density without rationale, imperative form, over-specific rules, legacy-draft/revoked-source residue, internal contradictions
+8. `description-triggering` — clear capability + trigger context + user keywords + near-miss negatives, parity with body scenarios and core domain terms
+9. `reference-health` — reference files over 300 lines without a TOC, broken TOC anchors, orphan references, broken resource paths
+10. `examples` — realistic, concise input/output pairs that match current instructions
+11. `frontmatter` — valid YAML, allowed top-level keys only, `name` (kebab-case ≤64 chars, matches directory), `description` (no `<`/`>`, ≤1024 chars), `compatibility` (≤500 chars)
+12. `script-health` — executability, read-only Python AST syntax check, orphan `agents/`/`scripts/`/`assets/`, `__init__.py` when imported as modules
+13. `safety` — destructive commands, remote code execution, exfiltration patterns, privilege escalation, and unvalidated recursive writes/deletes
+14. `diagram` — ASCII tree workflow diagrams where a numbered list conveys the same sequence more cleanly
+15. `visual-noise` — decorative emoji, redundant bold, HTML comments/styling, separator art
+16. `referencing` — bare positional pointers (`"see above"`) instead of explicit section anchors (`"see §Step 2"`)
+17. `heading-depth` — headings nested deeper than four levels (`#####`)
+18. `chunking` — dense 100+ word unstructured paragraphs or wide tables exceeding 5 data columns
+19. `pronoun-clarity` — bare pronouns (`"it"`, `"this"`, `"they"`) separated from multiple plausible noun referents
+
+Apply the severity ladder consistently:
+
+- **error** — the skill cannot work reliably as written (broken path, mismatched name, frontmatter violation, unobservable primary gate, direct contradiction, broken script/happy-path flag, or workflow constraints that defeat the stated purpose)
+- **warning** — the skill runs but degrades (wasted context, unreliable triggering, unobservable secondary premise, patchwork exception accretion, sibling boundary overlap/gap, stale doc↔script/eval drift, or misleading instructions)
+- **info** — a concrete improvement worth making without blocking release
+- **style** — subjective preference; the author decides
+
+Drop any candidate finding that hits a common false-positive rule in `references/audit-criteria.md`. Never file personal architectural taste ("I would design this differently") as `error` or `warning`.
+
+### Step 5 — Write the report
+
+Stay strictly read-only: create or modify zero files (including no report file and no `__pycache__` artifacts in the target skill). Deliver the report in conversation using this template (keep three data columns in `## Findings`, and list all findings—including `reference-health` and `script-health` issues—in `## Findings` and `## Summary` totals so counts never drift from `## Resource Health`):
 
 ```markdown
 # Skill Review Report
 Skill: <name> ・ Path: <absolute path> ・ Lines: N/500 ・ Files: N
 
+## Design Model
+- **Purpose:** <one-line user goal and deliverable>
+- **Observable signals:** <signals the model can actually observe to trigger/route>
+- **Mechanism & guardrails:** <core workflow and hard constraints>
+- **Boundaries & siblings:** <explicit non-goals; sibling alignment or "standalone">
+- **Diff drift (Incremental mode only):** <whether recent edits stay aligned with core design or add patchwork>
+
 ## Findings
 
 | Finding | Evidence | Severity |
 |---------|----------|----------|
-| Body is 413 lines with a 67-line error-recovery section inlined | SKILL.md L345-411 | warning |
-| Description omits "before publishing" although §When to use lists it | SKILL.md frontmatter | warning |
-| `name` is "my-skill", directory is "data-processor" | SKILL.md frontmatter | error |
+| `frontmatter`: `description` is 1082 chars (exceeds 1024-char limit) | SKILL.md frontmatter | error |
+| `reference-health`: `references/guide.md` is 361 lines with no table of contents | references/guide.md | error |
+| `premise-observability`: Entry gate branches on whether text was "pasted" from outside rather than an observable textual signal | SKILL.md L14, L25 | warning |
+| `design-coherence`: Four stacked exception clauses compensate for an unstable entry gate instead of reframing the entry criterion | SKILL.md L16-31 | warning |
+| `reference-health`: `references/legacy-notes.md` is never referenced from `SKILL.md` (orphan) | references/legacy-notes.md | warning |
 
 ## Resource Health
-- references/planning-guide.md — 361 lines, no table of contents (warning)
+- references/guide.md — 361 lines, no table of contents (error)
 - references/legacy-notes.md — never referenced from the body (warning: orphan)
-- scripts/transform.sh — not executable (warning)
 
 ## Style Suggestions
-Subjective rewording, kept out of the table so the author can ignore it wholesale.
-- L47 "You MUST always validate" → "Validate before returning, because the pipeline drops malformed JSON and the user sees the failure much later."
-- Description → add the trigger phrases the body already knows: "before publishing", "quality check".
+Subjective rewording or optional design polish, kept out of `## Findings` so the author can ignore it wholesale.
+- L47 "ALWAYS validate" → add rationale explaining what breaks downstream.
 
 ## Summary
 Errors N ・ Warnings N ・ Info N ・ Style N
-Body could shrink by ~N lines by extracting L345-411 and L120-195.
+<Optional 1-line line-savings estimate or top structural/design takeaway.>
 
 ## Not checked
-Behavior. No prompt was run, no eval executed. If evals/ exists, it was not run.
+Behavior. No prompt was run and no eval was executed (even if `evals/evals.json` was inspected statically).
+Coverage: <which dimensions ran, whether `static_checks.py` and incremental diff ran, which sibling metadata was checked, what was skipped and why>.
 ```
 
-Rules that keep the report usable:
+Keep reports actionable:
 
-- Every row carries a location. A finding without one cannot be verified and will be dismissed.
-- Quote the offending text when the finding is about wording; the author should not have to grep for it.
-- Estimate the line reduction for extraction findings — the author needs to know whether the work is worth it.
-- Close with an honest coverage line: which dimensions ran, which were skipped and why, what stayed unread.
-- If the skill is genuinely clean, say so in one line and stop. Inventing findings to look thorough is the failure mode of audit tools.
-
----
-
-## Failure modes this skill exists to avoid
-
-- Writing the report to a file, or "helpfully" applying a fix mid-audit — the author asked for a diagnosis, and a surprise edit destroys the diff they wanted to review.
-- Reporting structure as if it were behavior: "PASS" on a skill whose instructions are subtly wrong. Static checks cannot see that; the report has to say so.
-- Padding with false positives. Three real findings beat twenty, and the twenty teach the author to skim.
-- Judging against personal taste and filing it as `error`. Taste belongs in Style Suggestions.
-- Numbering dimensions in the output. Use the slug.
+- Attach exact file and line locations to every finding, quoting offending wording so the author never has to grep.
+- Estimate line savings for extraction or deduplication findings.
+- When a skill is genuinely clean, still output `## Design Model` to prove design comprehension, state in one line under `## Findings` that no issues were found, and stop without inventing filler findings.
 
 ---
 
 ## Resources
 
-- `references/audit-criteria.md` — per-dimension rubrics: thresholds, detection methods, false-positive guidance. Load it in Step 2; the 17-line list in the body is a table of contents, not the criteria.
+- `scripts/static_checks.py` — pure-stdlib, read-only deterministic checker emitting JSON metrics (`python3 -B <this-skill>/scripts/static_checks.py "<target-skill-dir>" [--diff] [--base-ref REF]`). Run in `§Step 1 — Run deterministic checks and load the target`.
+- `references/audit-criteria.md` — per-dimension rubrics, thresholds, detection methods, and false-positive rules for all 19 dimensions. Load in `§Step 3 — Load the rubrics`.

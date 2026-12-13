@@ -64,7 +64,7 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 
 | Skill | 目录 | 说明 |
 |---|---|---|
-| Skill Reviewer | `skills/skill-tools/skill-reviewer/` | 静态只读 Skill 质量审计，按 17 个固定维度输出带行号证据与分级严重度的诊断报告，不修改文件 |
+| Skill Reviewer | `skills/skill-tools/skill-reviewer/` | 静态只读 Skill 设计意图与质量审计：内置只读 `static_checks.py`，先还原 Design Model（支持增量 Diff 防漂移），再按 19 维（前提可观测性、设计一致性、文档↔脚本/Eval 契约、兄弟边界与结构安全）输出分级报告 |
 | Skill Optimizer | `skills/skill-tools/skill-optimizer/` | 面向已有 Skill 的故障根因修复、扩充章节/引用/脚本/子代理、渐进披露拆分与触发描述调优（统一 5 类原子动作与自包含校验） |
 | Skill Auditor | `skills/skill-tools/skill-auditor/` | 行为级 Skill 评测：同回合对照基线跑 Eval、自动聚合 Pass Rate/Token/耗时均值与差值、盲测 A/B、静态 HTML 审阅页与触发率测量 |
 
@@ -128,11 +128,12 @@ review loop 我这堆未提交的改动，拒绝意见要带证据
 ### `skill-tools`
 
 #### `skill-reviewer`
-针对单个 Skill 目录执行 17 个固定维度（体积、渐进披露、条件内容、冗余、指令风格、触发描述、引用健康、示例、Frontmatter、脚本健康、安全、流程图等）的纯静态只读审计。
+针对单个 Skill 目录执行先还原 Design Model、再逐维审查的 19 维纯静态只读审计（前提可观测性、设计一致性与兄弟边界、文档↔脚本/Eval 契约对齐、体积、渐进披露、触发描述、引用与脚本健康、安全等）；内置零写入 `scripts/static_checks.py` 提供精确机械指标，并支持增量变更 Diff 防漂移审查。
 
 ```text
 /skill-reviewer skills/my-skill
-/skill-reviewer skills/my-skill 只看 description 和 reference health
+/skill-reviewer skills/my-skill 审一下最近的改动，看看有没有设计漂移
+/skill-reviewer skills/my-skill 只看 premise-observability 和 description-triggering
 ```
 
 #### `skill-optimizer`

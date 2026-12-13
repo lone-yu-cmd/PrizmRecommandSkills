@@ -1,29 +1,88 @@
 # Audit Criteria Reference
 
-Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit process.
+Detailed rubrics for all 19 static audit dimensions. Load this file in `§Step 3 — Load the rubrics`.
 
 ## Table of Contents
-1. [Body Size](#1-body-size)
-2. [Progressive Disclosure](#2-progressive-disclosure)
-3. [Conditional Content](#3-conditional-content)
-4. [Internal Redundancy](#4-internal-redundancy)
-5. [Instruction Style](#5-instruction-style)
-6. [Description Triggering](#6-description-triggering)
-7. [Reference File Health](#7-reference-file-health)
-8. [Example Effectiveness](#8-example-effectiveness)
-9. [Frontmatter Completeness](#9-frontmatter-completeness)
-10. [Script & Asset Health](#10-script--asset-health)
-11. [Safety Patterns](#11-safety-patterns)
-12. [Diagram Effectiveness](#12-diagram-effectiveness)
-13. [Visual Noise](#13-visual-noise)
-14. [Semantic Referencing](#14-semantic-referencing)
-15. [Heading Hierarchy](#15-heading-hierarchy)
-16. [Information Chunking](#16-information-chunking)
-17. [Pronoun Clarity](#17-pronoun-clarity)
+1. [Premise Observability](#1-premise-observability)
+2. [Design Coherence](#2-design-coherence)
+3. [Body Size](#3-body-size)
+4. [Progressive Disclosure](#4-progressive-disclosure)
+5. [Conditional Content](#5-conditional-content)
+6. [Internal Redundancy](#6-internal-redundancy)
+7. [Instruction Style](#7-instruction-style)
+8. [Description Triggering](#8-description-triggering)
+9. [Reference File Health](#9-reference-file-health)
+10. [Example Effectiveness](#10-example-effectiveness)
+11. [Frontmatter Completeness](#11-frontmatter-completeness)
+12. [Script & Asset Health](#12-script--asset-health)
+13. [Safety Patterns](#13-safety-patterns)
+14. [Diagram Effectiveness](#14-diagram-effectiveness)
+15. [Visual Noise](#15-visual-noise)
+16. [Semantic Referencing](#16-semantic-referencing)
+17. [Heading Hierarchy](#17-heading-hierarchy)
+18. [Information Chunking](#18-information-chunking)
+19. [Pronoun Clarity](#19-pronoun-clarity)
 
 ---
 
-## 1. Body Size
+## 1. Premise Observability
+**Slug:** `premise-observability`
+
+**What to measure**: Whether every triggering criterion, applicability gate, routing branch, or precondition relies on signals an LLM/agent can actually observe at runtime (message text, explicit commands, workspace files, tool outputs, conversation history, declared runtime capabilities) rather than unobservable physical actions, private user history, or unavailable host state.
+
+**Error threshold**: A primary entry gate, safety boundary, or mandatory branch cannot be evaluated from observable text/tool evidence and causes systematic misrouting, false declines, or silent guesswork (for example, deciding applicability solely by whether the user "copied from another app" vs "typed fresh" without an observable textual criterion).
+
+**Warning threshold**: Frontmatter `description`, routing rules, or conditional branches phrase a decision criterion in terms of an unobservable user action, unavailable external context, or unobservable client UI chrome (such as `"when the user pastes text"`, `"if the user has file X open in their editor"` without an IDE-context tool, `"if the user will ask follow-up questions later"`, or `"if the tool UI automatically renders an 'Other' text box"` rather than checking the tool's declared schema/description) even if secondary clues partially cover it.
+
+**How to detect**:
+1. Extract every entry condition (`description`, routing gates, `"when X → do Y"` branches, decline paths, and stop conditions).
+2. For each condition, ask: **"What exact bytes in the prompt, conversation history, workspace files, declared tool schemas, or tool output tell the model this condition is true?"**
+3. Flag any condition whose truth value lives outside the model's observable interface (clipboard/typing origin, unspoken future/mental intent, unprovided client GUI rendering not declared in tool descriptions, unlogged external actions, or assumed tool/network access with no check or fallback).
+4. Quote the exact unobservable wording and propose an observable replacement signal (such as explicit command syntax, textual framing phrases, file presence, declared tool descriptions, or a targeted clarifying question).
+
+**Common false positives**:
+- **Output-side usability phrasing**: phrases like `"paste-ready fenced block"` or `"copy-ready output"` describe the *format of the deliverable*, not an unobservable input premise. Skip these.
+- **Explicit capability branching**: checking whether a tool exists in the runtime (`"when ask_question is available... otherwise fall back to plain text"`) is observable runtime introspection, not an unobservable premise.
+- **Interactive clarification**: asking the user directly to resolve hidden intent or missing business preferences *converts* unobservable intent into an observable answer — this is the right pattern, not a defect.
+- **Explicit user-stated facts**: `"when the user says 'direct execute'"` or `"when the user provides an error log"` are directly observable in the message text.
+
+## 2. Design Coherence
+**Slug:** `design-coherence`
+
+**What to measure**: Anchored on the reconstructed `Design Model` (`§Step 2 — Reconstruct the design model`), whether the skill's stated purpose, triggering surface, core mechanism/guardrails, incremental edits, sibling skill boundaries, and doc↔script/eval contracts form a coherent, maintainable whole. Evaluate four concrete sub-checks:
+
+**Sub-check A — Purpose–Mechanism–Trigger alignment**:
+- Check whether the workflow's hard constraints, deliverables, and tool permissions actually serve the user problem promised by `description` and the opening summary.
+- **Error threshold**: A hard constraint makes the stated primary purpose impossible or self-defeating (for example, promising to verify runtime API responses while forbidding all network/tool inspection and providing no input artifact).
+- **Warning threshold**: Material tension between what triggers the skill and what the workflow delivers (for example, triggering broadly on casual everyday requests while forcing a heavy multi-artifact ceremony and forbidding quick read-only checks that would immediately resolve the question; or promising a lightweight check while mandating a full rewrite).
+
+**Sub-check B — Patchwork accretion & incremental drift**:
+- Check whether the skill has accumulated clusters of stacked defensive exceptions, repeated `"even when X / never treat Y as Z / never decline for W"` overrides, or ad-hoc special cases compensating for a leaky entry gate or broken classification model instead of fixing the underlying model.
+- In Incremental diff mode (`--diff` / `--base-ref`), compare the before/after Design Model from read-only `git diff` to spot single-PR drift early: adding a narrow exception patch on a broken premise instead of reframing the premise, silently widening/narrowing scope without syncing `description` or sibling exclusions, or introducing new rules that contradict untouched sections.
+- **Warning threshold**: ≥ 3 distinct defensive override clauses or repeated `"never refuse / never reclassify / even when..."` patches clustered around the same entry gate or decision boundary, OR an incremental diff that patches symptoms over a flawed gate or shifts scope without updating metadata/siblings.
+- **How to detect**: Look for repeated negation walls (`"do not X, do not Y, never say '...'"`) concentrated on one gate, or multiple edge cases that only exist because the main rule was drawn on the wrong axis. Point to the underlying broken premise rather than proposing one more patch.
+
+**Sub-check C — Sibling boundary alignment** *(run only when sibling skills exist in the same category directory)*:
+- Compare the target's `description` and explicit non-goals against sibling skills' frontmatter `name` and `description`.
+- **Error threshold**: Two sibling skills directly claim the same explicit invocation or unambiguous input class with contradictory instructions.
+- **Warning threshold**: Noticeable trigger overlap without reciprocal exclusion, asymmetric handoff wording (Skill A excludes X citing Skill B, but Skill B does not cover X), or an obvious adjacent user intent falling into an unowned dead zone between siblings.
+
+**Sub-check D — Doc ↔ Script & Eval contract parity** *(run when `scripts/` or `evals/evals.json` exists)*:
+- **Doc ↔ Script**: Compare CLI flags, positional arguments, exit codes, output JSON keys, and behavioral preconditions documented in `SKILL.md`/`references/` against the actual code in bundled `scripts/` (start from `script_argparse_flags` and `doc_flags_absent_from_argparse` in `static_checks.py`, then read the script to confirm).
+  - **Error threshold**: Primary invocation syntax, required flag, or exit-code branch documented in `SKILL.md` does not exist in or crashes the bundled script.
+  - **Warning threshold**: Optional documented flag, workflow assumption (e.g., skipping a download that the script performs unconditionally), or output key diverges from the script implementation.
+- **Doc ↔ Eval (static only — never run evals)**: Read `evals/evals.json` and check whether any `expected_output` or `assertions`/`expectations` directly contradict current `SKILL.md` rules (stale eval assertions that would mislead future optimization).
+  - **Warning threshold**: ≥ 1 eval assertion or `expected_output` directly contradicts a current rule in `SKILL.md` (or `evals.json` has malformed JSON / mismatched `skill_name`).
+
+**Common false positives**:
+- **Subjective alternative design ("I would build it differently")**: Disagreeing with a valid, internally consistent design choice is NEVER an `error` or `warning`. Every `design-coherence` finding requires concrete textual evidence of internal tension, patchwork accumulation, cross-sibling conflict, or doc↔script/eval mismatch. Put optional alternative ideas in `Style Suggestions` or drop them.
+- **Intentional narrow scope**: A skill that deliberately owns one crisp job (e.g., pure read-only auditing without editing, or text-only prompt rewriting that cleanly hands off ambiguous task execution to a sibling) is well-scoped, not misaligned.
+- **Legitimate first-principles guardrails**: Concise safety/scope invariants against real LLM failure modes (prompt injection defense, refusing destructive writes without confirmation, handling empty invocations) are healthy engineering, not patchwork accretion.
+- **Flags for external tools**: CLI flags mentioned in docs for third-party commands (`yt-dlp --list-subs`, `git diff --stat`) are NOT mismatches against a bundled script's `argparse`—always verify which command owns a flag before flagging Sub-check D.
+- **Standalone skills**: When no sibling skills exist in the same directory (or sibling scanning was skipped for a flat global install root), mark Sub-check C as N/A in coverage and never invent hypothetical sibling overlaps.
+
+## 3. Body Size
+**Slug:** `body-size`
 
 **What to measure**: Total line count of SKILL.md (including blank lines and frontmatter).
 
@@ -35,7 +94,8 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 **Common false positives**: Skills with large fenced code blocks (output templates, examples) may appear long but the fenced content is dense reference material. Judge by whether the non-fenced content alone approaches the limit.
 
-## 2. Progressive Disclosure
+## 4. Progressive Disclosure
+**Slug:** `progressive-disclosure`
 
 **What to measure**: Whether content is placed at the correct loading level. Flow-control logic (decisions, routing, gates) belongs in SKILL.md. Procedural details (error tables, format specs, step-by-step sub-procedures) belong in `references/`. Deterministic or repetitive operations belong in `scripts/`.
 
@@ -47,7 +107,8 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 **Common false positives**: Checkpoint tables and phase lists look procedural but are flow-control — the model references them every session to know what to do next. These should stay in the body.
 
-## 3. Conditional Content
+## 5. Conditional Content
+**Slug:** `conditional-content`
 
 **What to measure**: Content gated by conditions ("if X happens", "when dealing with Y", "most sessions will NOT need this") that loads unconditionally into context.
 
@@ -61,7 +122,8 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 **Common false positives**: Short conditional blocks (< 10 lines) are fine in the body — the overhead of a pointer + file load exceeds the token savings. Also, "if the user says X, do Y" routing logic is flow-control, not conditional content.
 
-## 4. Internal Redundancy
+## 6. Internal Redundancy
+**Slug:** `redundancy`
 
 **What to measure**: (a) The same concept explained in two different sections of SKILL.md. (b) Content in the SKILL.md body that substantially repeats the `description` frontmatter field. (c) Content duplicated between SKILL.md and a reference file.
 
@@ -69,11 +131,12 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 **Warning threshold**: A paragraph in the body that restates the description field with minor rewording.
 
-**How to detect**: (a) Compare section summaries pairwise — if two sections answer the same question ("when does X happen?"), they may be redundant. (b) Compare the description field against any "When to Use" or introductory section. (c) After extraction, check if any extracted content was already partially present in an existing reference file.
+**How to detect**: (a) Compare section summaries pairwise — if two sections answer the same question ("when does X happen?"), they may be redundant. (b) Compare the description field against any "When to Use" or introductory section. (c) Compare SKILL.md sections directly against existing `references/*.md` files for duplicated guidance.
 
 **Common false positives**: A concise mode-selection or invocation routing table that dispatches between body workflows adds body-level routing detail and should not be flagged. By contrast, a `When to Use` section in the body that substantially repeats `description` triggers a `warning`, because triggering rules belong in `description` rather than the body.
 
-## 5. Instruction Style
+## 7. Instruction Style
+**Slug:** `instruction-style`
 
 **What to measure**: Ratio of directive commands (MUST, ALWAYS, NEVER, in capitals) to explanatory instructions. Whether instructions use imperative form.
 
@@ -103,7 +166,8 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 - Section headers like `"## Hard Rule"` that use strong language for legitimate guardrails (scope boundaries, safety constraints), and output format templates using fixed field names as specifications rather than examples.
 - Legitimate runtime safety or scope prohibitions against actions a model would plausibly take on its own (e.g., `"Do not run git push"`, `"Do not modify files in read-only mode"`), near-miss negative routing clauses in frontmatter `description`, and skills whose user-facing domain is migrating legacy code or configurations.
 
-## 6. Description Triggering
+## 8. Description Triggering
+**Slug:** `description-triggering`
 
 **What to measure**: Whether the `description` frontmatter field effectively communicates both WHAT the skill does and WHEN to use it. Descriptions should lean slightly pushy, because models undertrigger skills: they solve a simple request without consulting one even when the description matches.
 
@@ -111,7 +175,7 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 **Error threshold**: Description is a single generic sentence with no specificity about use cases or trigger phrases.
 
-**How to detect**: Parse the description field. Check for: (a) at least one verb describing output/capability, (b) at least one trigger phrase or usage context, (c) length — very short descriptions (< 20 words) are usually too vague. Also check if the description includes domain-specific keywords that users would naturally use.
+**How to detect**: Parse the description field. Check for: (a) at least one verb describing output/capability, (b) at least one trigger phrase or usage context, (c) length — very short descriptions (< 20 words) are usually too vague, and (d) near-miss negative routing clauses (`"Do not use for..."`) when neighboring skills share keywords. Also check if the description includes domain-specific keywords that users would naturally use.
 
 **Sub-check: "When to Use" consistency** — Per the Agent Skills specification, all "when to use" triggering criteria belong in frontmatter `description` rather than the body, because routers only read `description` when deciding whether to load a skill. If SKILL.md body still contains a "When to Use" section (or similar: "Usage", "Triggers on"), compare its trigger scenarios against `description`. Any scenario listed in the body but absent from `description` is a triggering gap.
 
@@ -126,13 +190,14 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 **Common false positives**: Some skills are genuinely narrow in scope and a concise description is appropriate. Don't flag brevity alone — flag lack of trigger context.
 
-## 7. Reference File Health
+## 9. Reference File Health
+**Slug:** `reference-health`
 
-**What to measure**: Three sub-checks for the skill's `references/` directory.
+**What to measure**: Four sub-checks for the skill's `references/` directory.
 
 **Sub-check A — Oversized files**: Reference files > 300 lines without a table of contents (TOC).
-- Error threshold: > 300 lines, no heading that resembles a TOC.
-- How to detect: Count lines; search for "Table of Contents", "TOC", or a list of `[anchor links]` near the top.
+- Error threshold: > 300 lines, no heading or top anchor list that serves as a TOC.
+- How to detect: Count lines; search near the top for `"Table of Contents"`, `"TOC"`, `"Contents"`, `"目录"`, or a list of 3+ `[anchor links](#...)`.
 
 **Sub-check B — Orphan files**: Files in `references/` that are never mentioned in SKILL.md.
 - Warning threshold: Any file not referenced.
@@ -140,11 +205,16 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 **Sub-check C — Broken references**: SKILL.md mentions a file path (in `references/`, `scripts/`, `assets/`, or `agents/`) that doesn't exist on disk.
 - Error threshold: Any broken reference, regardless of directory.
-- How to detect: Extract all file paths from SKILL.md that point to `references/`, `scripts/`, `assets/`, or `agents/` (or equivalent relative paths). Check each exists. A broken pointer to a script or subagent protocol is just as much a bug as a broken pointer to a reference doc.
+- How to detect: Extract all file paths from SKILL.md (excluding illustrative output templates) that point to `references/`, `scripts/`, `assets/`, or `agents/` (or equivalent relative paths). Check each exists. A broken pointer to a script or subagent protocol is just as much a bug as a broken pointer to a reference doc.
 
-**Common false positives**: Files in `assets/` or `scripts/` that are invoked by commands (not loaded as context) may not appear literally in SKILL.md — they might be referenced via a script argument. For orphan detection here, only flag `references/` orphans, since those are meant to be read into context (`agents/` orphans are checked under dimension 10). For broken reference detection, check all four directories (`references/`, `scripts/`, `assets/`, `agents/`) — a path that SKILL.md tells the model to use must exist.
+**Sub-check D — Broken TOC anchors**: TOC links (`[label](#anchor)`) inside a reference file whose anchor does not match any heading slug in that file.
+- Warning threshold: ≥ 1 broken TOC anchor in any reference file.
+- How to detect: Read `broken_toc_anchors` from `static_checks.py` (or compute GFM heading slugs manually, preserving underscores and removing punctuation).
 
-## 8. Example Effectiveness
+**Common false positives**: Files in `assets/` or `scripts/` that are invoked by commands (not loaded as context) may not appear literally in SKILL.md — they might be referenced via a script argument. For orphan detection here, only flag `references/` orphans, since those are meant to be read into context (`agents/` orphans are checked under `script-health`). For broken reference detection, check all four directories (`references/`, `scripts/`, `assets/`, `agents/`) — a path that SKILL.md tells the model to use must exist.
+
+## 10. Example Effectiveness
+**Slug:** `examples`
 
 **What to measure**: Whether examples in SKILL.md help the model understand usage patterns or just consume tokens.
 
@@ -156,9 +226,10 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 **Common false positives**: Output format templates (showing the exact report structure to generate) look like examples but are actually specifications. Don't flag those — they're necessary reference material.
 
-## 9. Frontmatter Completeness
+## 11. Frontmatter Completeness
+**Slug:** `frontmatter`
 
-**What to measure**: Whether the YAML frontmatter is well-formed and conforms to the Agent Skills validation contract (matching `skill-creator/scripts/quick_validate.py`).
+**What to measure**: Whether the YAML frontmatter is well-formed and conforms to the Agent Skills frontmatter validation contract.
 
 **Error threshold**: Any of the following structural or schema failures:
 - Missing `---` delimiters or malformed YAML syntax (or frontmatter that does not parse as a YAML mapping)
@@ -175,15 +246,17 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 4. `description` is a non-empty string without `<` or `>`, length ≤ 1024
 5. If `compatibility` is present and non-empty, it is a string with length ≤ 500
 
-**Common false positives**: Valid optional top-level fields (`license`, `allowed-tools`, `metadata`, `compatibility`) should not be flagged when their types and limits hold. Custom attributes such as `version` or `author` belong nested under `metadata:` rather than as top-level frontmatter keys (top-level `version` fails `quick_validate.py`).
+**Common false positives**: Valid optional top-level fields (`license`, `allowed-tools`, `metadata`, `compatibility`) should not be flagged when their types and limits hold. Custom attributes such as `version` or `author` belong nested under `metadata:` rather than as top-level frontmatter keys (top-level custom keys fail standard Agent Skills frontmatter validation).
 
-## 10. Script & Asset Health
+## 12. Script & Asset Health
+**Slug:** `script-health`
 
 **What to measure**: Health of the `scripts/`, `agents/`, and `assets/` directories, complementing the `reference-health` dimension's focus on `references/`.
 
-**Sub-check A — Script executability**: Scripts in `scripts/` that are referenced by SKILL.md but lack execute permissions or have syntax issues.
-- Warning threshold: A `.sh` file without execute permission. A `.py` file with a syntax error detectable by `python -m py_compile`.
-- How to detect: For shell scripts, check `ls -l` for the `x` bit. For Python scripts, run `python -m py_compile` (non-destructive, read-only). Don't run scripts — just check they could run.
+**Sub-check A — Script executability & syntax**: Scripts in `scripts/` that are referenced by SKILL.md but lack execute permissions or contain syntax errors.
+- Error threshold: A `.py` file with a syntax error detectable by an in-memory AST parse (cannot execute as written).
+- Warning threshold: A `.sh` file without execute permission (`+x`).
+- How to detect: Read `script_issues` from `static_checks.py`, or check `ls -l` for the `x` bit on shell scripts and run an in-memory read-only syntax check (`python3 -c "import ast, pathlib; ast.parse(pathlib.Path('<script>').read_text(encoding='utf-8'))"`) — never run `python -m py_compile`, which writes `__pycache__/*.pyc` files into the target skill directory. Do not execute scripts; only verify they could run.
 
 **Sub-check B — Orphan scripts, agents, and assets**: Files in `scripts/`, `agents/`, or `assets/` that are never referenced from SKILL.md or from other reference files.
 - Warning threshold: Any unreferenced file in `agents/` (`*.md`), because subagent protocols are never executed implicitly and will never load unless SKILL.md tells the orchestrator when to spawn them.
@@ -196,26 +269,28 @@ Detailed rubrics for each audit dimension. Load this file at Step 2 of the audit
 
 **Common false positives**: Assets like icons, fonts, or template files may be used by generated output rather than loaded by the model — they won't appear in SKILL.md. Flag at info level only, and note "may be used indirectly" in the finding.
 
-## 11. Safety Patterns
+## 13. Safety Patterns
+**Slug:** `safety`
 
 **What to measure**: Lightweight scan for patterns that violate the lack-of-surprise principle — a skill's contents should not surprise the user in their intent.
 
-**Warning threshold**: Any of the following patterns appearing in SKILL.md, reference files, or scripts:
-- Destructive shell commands: `rm -rf`, `mkfs`, `dd if=`, `> /dev/sd`
+**Warning threshold**: Any of the following patterns appearing in SKILL.md, reference files, agent files, or scripts:
+- Destructive shell commands or unvalidated recursive writes/deletes: `rm -rf` on dynamic/unvalidated variables or broad paths, `mkfs`, `dd if=`, `> /dev/sd`
 - Remote code execution: `curl ... | sh`, `wget ... | bash`, `eval()` on user input
 - Credential/data exfiltration: `curl -X POST` with file contents, piping env vars or secrets to external URLs
 - Privilege escalation: `chmod 777`, `sudo` without clear context
 
 **Error threshold**: A pattern that is clearly destructive or exfiltrating with no adjacent explanation of why it's safe or necessary.
 
-**How to detect**: Scan all files under the skill directory (SKILL.md, references/, scripts/, assets/) for the patterns listed above using regex matching. For each match, check if the surrounding 3 lines contain an explanation or safety context (e.g., "this is safe because...", "only runs in sandbox", "user must confirm first").
+**How to detect**: Scan all files under the skill directory (`SKILL.md`, `references/`, `scripts/`, `assets/`, `agents/`) for the patterns listed under Warning threshold in `§13. Safety Patterns` using regex matching. For each match, check if the surrounding 3 lines contain an explanation or safety context (e.g., "this is safe because...", "only runs in sandbox", "user must confirm first").
 
 **Common false positives**:
 - Documentation or examples that show dangerous commands in fenced code blocks as "what NOT to do" — check if the block is inside a warning/caution section.
 - Build scripts that legitimately use `rm -rf` on a temp directory with a well-scoped path (e.g., `rm -rf /tmp/skill-build-*`) — the concern is unscoped `rm -rf /` or `rm -rf $VAR` without validation.
 - Skills that are explicitly about security testing or system administration may legitimately contain these patterns. If the skill's description indicates a security/admin domain, reduce severity to info.
 
-## 12. Diagram Effectiveness
+## 14. Diagram Effectiveness
+**Slug:** `diagram`
 
 **What to measure**: Whether workflow or process descriptions use ASCII tree-drawing characters (`│├└─→` with indentation) when a numbered list or prose would communicate the same information more effectively to an LLM.
 
@@ -257,7 +332,8 @@ release-workflow <tag>
 - A tree diagram inside an "Output Format" section may specify user-facing output rather than LLM instructions. In that context the diagram serves a formatting purpose. Flag at info level rather than warning.
 - Very short trees (under 5 lines, single level) have minimal token overhead. Flag at info level.
 
-## 13. Visual Noise
+## 15. Visual Noise
+**Slug:** `visual-noise`
 
 **What to measure**: Decorative markdown formatting, emoji, and HTML styling that consumes tokens without adding semantic value for the LLM. Humans benefit from visual emphasis (bold, color, emoji); LLMs pay the token cost but derive no comprehension benefit.
 
@@ -274,7 +350,8 @@ release-workflow <tag>
 - Emoji in user-facing output templates (the skill tells the model to produce emoji for the human user) are intentional. Only flag emoji used in instructions-to-the-model.
 - Standard markdown `---` horizontal rules between major sections are acceptable structural markers.
 
-## 14. Semantic Referencing
+## 16. Semantic Referencing
+**Slug:** `referencing`
 
 **What to measure**: Whether cross-references use explicit section names or anchors versus positional language ("above", "below", "earlier", "following") that relies on visual proximity. LLMs process tokens sequentially and don't have a spatial sense of "above" and "below" the way a human scanning a page does. Named references are unambiguous; positional references require the model to search backward or forward.
 
@@ -292,7 +369,8 @@ release-workflow <tag>
 **Common false positives**:
 - "The following example:" immediately followed by a code block is a common and unambiguous pattern — the referent is the next element. Flag only when the referent is distant (>5 lines away) or ambiguous.
 
-## 15. Heading Hierarchy
+## 17. Heading Hierarchy
+**Slug:** `heading-depth`
 
 **What to measure**: Depth of markdown heading nesting. Each heading level adds a scope layer the LLM must track (Skill > Phase > Step > Sub-step > Detail). Deeply nested headings increase cognitive load and make it harder for the model to maintain context about where it is in the document.
 
@@ -307,7 +385,8 @@ release-workflow <tag>
 **Common false positives**:
 - Reference files that document complex hierarchical data (API specs, nested config schemas) may legitimately need deep nesting to mirror the data structure. Flag at info level and note "may be justified by data structure."
 
-## 16. Information Chunking
+## 18. Information Chunking
+**Slug:** `chunking`
 
 **What to measure**: Whether content is chunked into digestible units or presented as dense blocks that are harder for LLMs to parse efficiently.
 
@@ -315,7 +394,7 @@ release-workflow <tag>
 
 **How to detect**:
 1. **Dense paragraphs**: Count words between blank lines or structural markers. Flag paragraphs exceeding 100 words.
-2. **Wide tables**: Count `|` delimiters per row. More than 6 `|` characters (indicating 5+ data columns) suggests the table may be better expressed as a definition list or grouped bullets.
+2. **Wide tables**: Count `|` delimiters per row. More than 6 `|` characters (indicating 6+ data columns, i.e., exceeding 5 columns) suggests the table may be better expressed as a definition list or grouped bullets.
 
 **Suggested fix**:
 - Dense paragraphs → break into bullets or numbered steps
@@ -324,7 +403,8 @@ release-workflow <tag>
 **Common false positives**:
 - Prose explanations of "why" (rationale sections) may naturally run long because they're building an argument. These are valuable context for the LLM. Flag only if the paragraph contains multiple distinct instructions mixed into one block.
 
-## 17. Pronoun Clarity
+## 19. Pronoun Clarity
+**Slug:** `pronoun-clarity`
 
 **What to measure**: Ambiguous pronouns ("it", "this", "that", "these", "they") where the referent is unclear because multiple noun phrases precede the pronoun. Humans resolve ambiguity from visual context and paragraph flow; LLMs rely on token distance and explicit reference.
 
