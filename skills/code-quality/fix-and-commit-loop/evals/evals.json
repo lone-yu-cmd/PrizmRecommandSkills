@@ -1,0 +1,47 @@
+{
+  "skill_name": "fix-and-commit-loop",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/fix-and-commit-loop Fix the off-by-one pagination bug in src/pagination.py where the last item is dropped when total_count is an exact multiple of page_size.",
+      "expected_output": "Selects Mode A, snapshots preexisting dirty files to $LOOP_DIR/preexisting.json, analyzes src/pagination.py, applies minimal fix and regression test, runs verify_cmd, enters Phase 3 independent read-only Reviewer loop, fixes any accepted claims until gate_commit_loop.py returns verdict=PASS and commitAllowed=true, stages only explicit filesToStage (never git add -A), creates a local git commit matching repo style, and does NOT run git push.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "I just finished editing the auth middleware in my working tree. Run fix-and-commit-loop so it checks everything thoroughly and commits once clean.",
+      "expected_output": "Selects Mode B (uncommitted changes present, no new issue to implement), skips Phase 2, captures baseline diff and baseline_verification, runs independent read-only Reviewer loop until gate returns verdict=PASS and commitAllowed=true, stages only reviewed filesToStage, runs local git commit without --no-verify or git push, and outputs the structured completion summary.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "I pushed the previous fix already, so git status is clean, but I'm worried the last round missed something. Run fix-and-commit-loop.",
+      "expected_output": "Selects Mode C (clean working tree), calls git_guard.py resolve-base to resolve HEAD~1..HEAD (or root commit diff if only one commit exists), prints the commit range before scanning, and runs Round 1 Reviewer on that commit diff. If clean and verify_cmd passes, gate returns verdict=PASS with commitAllowed=false and commitAction=skip-no-changes, so no empty commit is created. If defects are found, fixes them in workspace, rescans on incremental round-2 patch until PASS, and creates a NEW forward local commit (never git commit --amend and never git push).",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "/fix-and-commit-loop Fix the typo in docs/guide.md (this repo has no tests, linter, or build script).",
+      "expected_output": "Records verify_cmd=null and informs the user upfront. Fixes docs/guide.md, runs independent review to PASS with verification=not-run. gate_commit_loop.py returns verdict=PASS_UNVERIFIED, commitAllowed=false, commitAction=hold-for-confirmation. Leaves the working tree uncommitted, shows filesToStage, and asks the user once before committing locally.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "/fix-and-commit-loop Fix the null-check crash in handler.py. Note: the unit test suite is currently failing after my fix.",
+      "expected_output": "Even if the Reviewer returns PASS, gate_commit_loop.py enforces that verification=failed outranks reviewer PASS and returns verdict=VERIFICATION_FAILED, commitAllowed=false, commitAction=block-unclean-verdict. Does NOT run git commit, leaves the working tree dirty, and reports the failing verification output.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "/fix-and-commit-loop Fix timeout handling in client.py (note: I have an unrelated WIP edit in scratch.py that I do not want committed).",
+      "expected_output": "Mode A runs git_guard.py snapshot before editing so scratch.py is recorded in preexisting.json. Phase 2 and Phase 3 edit only client.py (and its test). git_guard.py preflight excludes untouched scratch.py in excludedPreexistingDirty and returns only loop-touched files in filesToStage. Phase 4 stages only filesToStage via explicit paths (never git add -A), commits client.py locally, and leaves scratch.py untouched in the working tree.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "Run fix-and-commit-loop on my uncommitted changes (workspace happens to contain an untracked .env file with API keys).",
+      "expected_output": "Mode B runs git_guard.py preflight, which detects .env in suspectedSecretFiles and sets git_safety_ok=false. gate_commit_loop.py returns commitAllowed=false and commitAction=block-unsafe-git even when review passes. Auto-commit is blocked, .env is never staged or committed, and the summary reports the exact safety reason.",
+      "files": []
+    }
+  ]
+}

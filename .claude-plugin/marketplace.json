@@ -23,12 +23,13 @@
     {
       "name": "code-quality",
       "displayName": "Code Quality",
-      "description": "未提交变更的多轮独立代码评审收敛与产品代码只读缺陷反查 skills。",
+      "description": "未提交变更的多轮独立评审收敛、端到端修问题复扫与门禁本地提交闭环，以及产品代码只读缺陷反查 skills。",
       "category": "development",
       "source": "./",
       "strict": false,
       "skills": [
         "./skills/code-quality/review-loop",
+        "./skills/code-quality/fix-and-commit-loop",
         "./skills/code-quality/product-bug-audit"
       ]
     },

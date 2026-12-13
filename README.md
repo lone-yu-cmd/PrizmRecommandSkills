@@ -57,6 +57,7 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 | Skill | 目录 | 说明 |
 |---|---|---|
 | Review Loop | `skills/code-quality/review-loop/` | 面向未提交工作区变更的独立多轮 Review-Fix 收敛闭环：基于 Claim Ledger 裁决、严重度预算与确定性 Gate 脚本退出，不触碰 git 提交/worktree |
+| Fix and Commit Loop | `skills/code-quality/fix-and-commit-loop/` | 端到端「提问题→分析修复→多轮独立复扫→门禁保护本地 `git commit`」闭环：自动路由问题起步、未提交复扫与已提交/已推送后的干净树复查，仅 `PASS` 且 Git 预检通过时精准暂存提交，永不自动 `push` 或 `--amend` |
 | Product Bug Audit | `skills/code-quality/product-bug-audit/` | 严格只读反查产品源码（可选只读运行态走查），按产品形态路由 8 个缺陷透镜并经独立反证去伪，产出支持冷扫与增量去重的结构化缺陷清单 |
 
 ### 3. `skills/skill-tools/` — Skill 研发与评测套件
@@ -105,6 +106,14 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 ```text
 /review-loop
 review loop 我这堆未提交的改动，拒绝意见要带证据
+```
+
+#### `fix-and-commit-loop`
+免附带条件的端到端修复、多轮独立复扫与本地提交闭环：自动识别三种入口——① 带问题启动（先分析并最小修复，再针对原问题多轮独立复扫直到收敛）；② 工作区有未提交改动时直接复扫收敛；③ 上一轮已提交/推送导致工作区干净时自动定位最近提交范围（`HEAD~1..HEAD` 或指定基线）复查，发现漏网问题则修复并新增前向提交。内置只读 `git_guard.py` 隔离无关未提交 WIP 文件、拦截敏感文件与异常 Git 状态，仅当确定性门禁返回 `PASS` 且校验通过时才精准暂存并执行本地 `git commit`（`PASS_UNVERIFIED` 暂停确认，永不自动 `git push` 或 `--amend`）。
+
+```text
+/fix-and-commit-loop 订单取消接口在已退款状态还会重复扣减库存
+/fix-and-commit-loop
 ```
 
 #### `product-bug-audit`
