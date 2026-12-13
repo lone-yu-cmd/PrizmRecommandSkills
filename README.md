@@ -49,8 +49,8 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 
 | Skill | 目录 | 说明 |
 |---|---|---|
-| Prompt Scope | `skills/prompt-tools/prompt-scope/` | 动手前澄清模糊或欠约束请求，先给出可见范围契约（Scope Card），再交付带证据的结论、覆盖面与未检查项 |
-| Prompt Rewrite | `skills/prompt-tools/prompt-rewrite/` | 针对已有草稿提示词做根本歧义前置澄清、诊断与完整改写，通过结构化交互确认占位项并直接按生效 Prompt 衔接执行 |
+| Prompt Scope | `skills/prompt-tools/prompt-scope/` | 动手前防误解与范围契约：高风险歧义/矛盾指令先查证并轻量澄清，复杂评审/调研输出可见 Scope Card、带证据结论、覆盖面与未检查项 |
+| Prompt Rewrite | `skills/prompt-tools/prompt-rewrite/` | 显式提示词改写工坊：针对 `/prompt-rewrite` 或明确提交的草稿 Prompt 做根本歧义前置澄清、诊断与完整改写，通过结构化提问确认占位项并衔接执行 |
 
 ### 2. `skills/code-quality/` — 代码质量与缺陷审计
 
@@ -82,14 +82,14 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 ### `prompt-tools`
 
 #### `prompt-scope`
-在动手排查、评审或写入前把压缩/模糊的请求补全为清晰范围契约：还原真实意图、校验隐含前提、按场景扩展必查维度，并输出 `执行说明 → Scope Card → Findings → 覆盖 → 未检查项`；单步低风险任务自动跳过，支持「直接做」且不绕过不可逆安全门。
+动手前防误解与范围契约门禁：简短清晰的低风险单步任务自动跳过（简短 ≠ 歧义）；遇到高风险歧义、矛盾约束或多候选指代时先只读查证再通过 1–3 个结构化决策题轻量澄清；复杂评审、审计、设计或规划任务输出 `执行说明 → Scope Card → Findings → 覆盖 → 未检查项`，支持「直接做」且不绕过不可逆安全门。
 
 ```text
 /prompt-scope 检查一下 docs/modules/ 模块概览文档，设计是否合理、逻辑是否闭环、上下层是否呼应。
 ```
 
 #### `prompt-rewrite`
-将显式 `/prompt-rewrite <原稿>` 后的文本或用户贴出的已有草稿 Prompt 改写为单一可直接执行的 Prompt（命令后直接跟无引号问句或任务句也会当作原稿处理）：存在根本歧义、硬约束冲突或多候选指代不清时先交互澄清，清晰结构则输出 `原稿诊断 → 完整优化后 Prompt → 改动说明`，随即通过结构化提问确认 `[verify: ...]` 与补充项并继续执行（不读仓库文件、防提示注入）。
+将显式 `/prompt-rewrite <原稿>` 后的文本或带明确改写/交接意图的草稿 Prompt 改写为单一可直接执行的 Prompt（不依赖引号或完整度，命令后直接跟无引号问句或任务句同样视为原稿）：存在根本歧义、硬约束冲突或多候选指代不清时先交互澄清，清晰结构则输出 `原稿诊断 → 完整优化后 Prompt → 改动说明`，随即通过结构化提问确认 `[verify: ...]` 与补充项并继续执行（改写阶段不读仓库文件、防提示注入）。
 
 ```text
 /prompt-rewrite 修复登录 bug。

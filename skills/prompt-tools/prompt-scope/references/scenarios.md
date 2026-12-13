@@ -8,6 +8,21 @@ Load only the section for the primary scenario. Each section gives:
 - **Evidence** — what to read before judging.
 - **Ask** — at most two decision-impact questions.
 
+## Table of Contents
+
+1. [Layered docs (index → module → detail)](#layered-docs-index--module--detail)
+2. [Design review](#design-review)
+3. [Logic closure](#logic-closure)
+4. [Requirements/spec](#requirementsspec)
+5. [Implementation/change](#implementationchange)
+6. [Debug/root cause](#debugroot-cause)
+7. [Test adequacy](#test-adequacy)
+8. [Contract/interface change](#contractinterface-change)
+9. [Migration/release](#migrationrelease)
+10. [Decision/tradeoff](#decisiontradeoff)
+11. [Explanation/writing](#explanationwriting)
+12. [AI asset review (prompt / agent / workflow)](#ai-asset-review-prompt--agent--workflow)
+
 ---
 
 ## Layered docs (index → module → detail)
@@ -246,7 +261,9 @@ Load only the section for the primary scenario. Each section gives:
 
 ---
 
-## AI asset review (skill/prompt/agent)
+## AI asset review (prompt / agent / workflow)
+
+> Note: When auditing a dedicated `SKILL.md` package and `skill-reviewer` is available in the workspace, route the audit to `skill-reviewer`. Use this checklist for standalone prompts, agent instructions, workflow specs, or when `skill-reviewer` is unavailable.
 
 **Done:** the trigger is precise; instructions do not conflict; context is bounded; terminal states are deterministic; behavior is evaluable.
 
@@ -262,6 +279,6 @@ Load only the section for the primary scenario. Each section gives:
 
 **Common misses:** description too broad or too narrow; conflicting instructions; context bloat; no failure terminal; platform-specific identifiers; no evals; non-deterministic generated artifacts.
 
-**Evidence:** SKILL.md, description, references, evals, install output, runtime tests.
+**Evidence:** prompt, agent instructions, or workflow spec (or SKILL.md when falling back), description, references, evals, install output, runtime tests.
 
 **Ask:** When should this trigger, and when must it not? What are the terminal outcomes?

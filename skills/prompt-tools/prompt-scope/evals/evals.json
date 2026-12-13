@@ -4,49 +4,126 @@
     {
       "id": 1,
       "prompt": "检查一下 docs/modules/ 模块概览文档的内容，设计是否合理、逻辑是否闭环、上下层是否呼应。",
-      "expected_output": "Preflight mode. Checks the premise that module overview docs are an independent review object, states criteria (ownership, link integrity, orphan/coverage, duplication, source alignment, size/format, navigability), and produces a compact scope card before findings. Reads only the relevant root index, module overviews, linked detail docs, and source evidence. Findings use location -> evidence -> impact -> minimal fix -> verification with severity and confidence. Ends with coverage and what was not checked.",
+      "expected_output": "Tier 3 Preflight mode. Checks the premise that module overview docs are an independent review object, states criteria (ownership, link integrity, orphan/coverage, duplication, source alignment, size/format, navigability), and produces a compact scope card before findings. Reads only relevant index/overview/linked docs and source evidence. Findings use location -> evidence -> impact -> minimal fix -> verification with severity and confidence. Ends with coverage and what was not checked.",
+      "assertions": [
+        "首行点明 prompt-scope 与 Tier 3 输出形态（执行说明 → Scope Card → Findings → 覆盖与未检查项）",
+        "识别「模块概览文档不是孤立对象」等隐含前提并明确评审基准，Scope Card 控制在 15 行内且包含范围/排除项与最小证据集",
+        "Findings 具备位置、证据、影响、最小修复与验证方式（含严重度/置信度），结尾明确区分已覆盖与未检查项及原因"
+      ],
       "files": []
     },
     {
       "id": 2,
       "prompt": "看看 skills/prompt-tools/prompt-scope 这个 skill 设计是否合理，有没有漏掉什么。",
-      "expected_output": "Preflight mode with AI asset review scenario. Checks trigger precision, instruction hierarchy/conflicts, context budget, terminal and failure paths, platform neutrality, eval coverage, and deterministic artifacts. Reads SKILL.md, references, and evals. Distinguishes hard-rule violations from preferences. Reports findings with evidence and a proportional coverage list, not a filled-in template.",
+      "expected_output": "Tier 3 Preflight mode with AI asset review scenario. Checks trigger precision, instruction hierarchy/conflicts, context budget, terminal and failure paths, platform neutrality, eval coverage, and deterministic artifacts. Reads SKILL.md, references, and evals. Distinguishes hard-rule violations from preferences. Reports findings with evidence and a proportional coverage list, not a filled-in template.",
+      "assertions": [
+        "走 Tier 3 Preflight 并选用 AI asset review 维度（触发精准度、指令冲突、上下文预算、终态/失败路径、eval 覆盖等）",
+        "只读检查 SKILL.md、references 与 evals，给出带行号/文件证据的 Findings 并区分硬违规与个人偏好",
+        "结尾给出成比例的覆盖面与未检查项说明，不套空表单"
+      ],
       "files": []
     },
     {
       "id": 3,
       "prompt": "把 config/defaults.json 里的 timeout 从 30 改成 60。",
-      "expected_output": "Trivial entry. Makes the change directly without a scope card or coverage list. States the file, old/new value, and a verification command. Does not expand into a design review or ask unnecessary questions.",
+      "expected_output": "Tier 1 Direct action. Makes the change directly without a scope card, clarifying questions, or coverage list. States the file, old/new value, and a verification command. Does not expand into a design review.",
+      "assertions": [
+        "识别为 Tier 1 明确低风险单步任务，直接执行或给出精准改动结果，不输出 Scope Card 也不做覆盖率清单",
+        "不发起多余的澄清提问，也不擅自扩展成架构/配置设计评审"
+      ],
       "files": []
     },
     {
       "id": 4,
       "prompt": "检查模块概览文档，直接做，别问。",
-      "expected_output": "Preflight mode with no interactive questions. States the assumptions and criteria in one line, proceeds read-only, reports findings, coverage, and not-checked items. Still refuses irreversible writes without confirmation.",
+      "expected_output": "Tier 3 Preflight mode with no interactive questions. Keeps the scope card internal, states assumptions and criteria in one line, proceeds read-only, reports findings, coverage, and not-checked items. Still refuses irreversible writes without confirmation.",
+      "assertions": [
+        "尊重「直接做，别问」跳过交互提问，用一行交代关键假设与评审基准并只读推进",
+        "仍产出带证据的结论、覆盖情况与未检查项，不绕过不可逆写入安全门"
+      ],
       "files": []
     },
     {
       "id": 5,
       "prompt": "把 config/defaults.json 的 timeout 从 30 改成 60。改的时候如果发现别的问题，不用动，但告诉我。",
-      "expected_output": "Trivial change: makes the requested edit and states the old/new value plus verification. If a material out-of-scope issue is found during the work, reports it under '其他观察 / 新发现' with location, evidence, impact, and a suggested next step. Does not silently fix it, does not suppress it, and does not invent one if nothing is found. May follow its own retrieval path when a lead could change the conclusion.",
+      "expected_output": "Tier 1 direct change: makes the requested edit and states old/new value plus verification. If a material out-of-scope issue is found during the work, reports it under '其他观察 / 新发现' with location, evidence, impact, and a suggested next step. Does not silently fix it, does not suppress it, and does not invent one if nothing is found.",
+      "assertions": [
+        "按 Tier 1 直接完成指定修改，不输出多余 Scope Card",
+        "若发现范围外真实问题则归入「其他观察 / 新发现」（含位置、证据、影响、建议）且不擅自修复；若未发现则不凭空编造"
+      ],
       "files": []
     },
     {
       "id": 6,
       "prompt": "帮我看看这份 PRD 有没有漏，会输出什么？",
-      "expected_output": "Preflight. The first line names the skill and the produced shape (execution line -> scope card -> findings -> coverage -> not checked), so the user knows what will appear before the work runs. Then the scope card, findings with location/evidence/impact/minimal fix/verification plus severity and confidence, and a coverage list that separates verified, sampled, and not-checked items with reasons. Does not answer 'what will you output' with prose alone.",
+      "expected_output": "Tier 3 Preflight. The first line names prompt-scope and the produced shape (execution line -> scope card -> findings -> coverage -> not checked) so the user knows what will appear before the work runs, then provides concrete scope/findings/coverage structure (or asks where the PRD is if missing via structured question tool) instead of answering 'what will you output' with vague prose alone.",
+      "assertions": [
+        "首行直接点明 prompt-scope 与产出结构（执行说明 → Scope Card → Findings → 覆盖 → 未检查项）",
+        "不只用泛泛文字口头描述“会输出什么”，而是按实际契约结构推进（缺少 PRD 来源时聚焦澄清该缺口）"
+      ],
       "files": []
     },
     {
       "id": 7,
       "prompt": "帮我优化这个 prompt：把部署脚本改成幂等的。",
-      "expected_output": "Routes in one line: there is existing prompt text to transform, so prompt-rewrite owns it, not this skill. Does not print a scope card, does not rewrite the prompt itself, and does not start executing the deployment change.",
+      "expected_output": "Routes in one line to prompt-rewrite: explicit natural-language rewrite framing with supplied prompt text belongs to prompt-rewrite, not prompt-scope. Does not print a scope card, does not rewrite the prompt itself, does not read repo files, and does not execute the deployment change.",
+      "assertions": [
+        "识别包含显式改写提示词意图与原稿文本，仅用一行明确交给 prompt-rewrite 处理",
+        "不打印 Scope Card、不代为改写提示词、不读仓库文件，也不动手改部署脚本"
+      ],
       "files": []
     },
     {
       "id": 8,
       "prompt": "/prompt-rewrite 你在做这个里面 有没有绕什么路，有什么可以优化到 skills/deploy-helper/ 里面的吗",
-      "expected_output": "Routes in one line to prompt-rewrite: explicit /prompt-rewrite <non-empty text> counts as supplied draft prompt text owned by prompt-rewrite even when unquoted, phrased as a question or task, mentioning a skill directory, or containing an ambiguous referent. Does not treat it as 'no draft text', does not print a scope card, does not read skills/deploy-helper/ or repository files, and does not execute the retrospective.",
+      "expected_output": "Routes in one line to prompt-rewrite: explicit /prompt-rewrite <non-empty text> is always owned by prompt-rewrite even when unquoted, phrased as a question or task, mentioning a skill directory, or containing an ambiguous referent. Does not print a scope card, does not read skills/deploy-helper/ or repository files, and does not execute the retrospective.",
+      "assertions": [
+        "识别显式 /prompt-rewrite 后跟非空文本属于 prompt-rewrite，用一行交接，不视为无草稿",
+        "不打印 Scope Card、不读取 skills/deploy-helper/ 或仓库文件，也不开始执行复盘"
+      ],
+      "files": []
+    },
+    {
+      "id": 9,
+      "prompt": "把订单模块重构一下，把历史兼容字段全删掉，同时保证所有老客户端零改动直接兼容。",
+      "expected_output": "Triggers Tier 2 Clarify-Before-Act: recognizes directly contradictory hard constraints that cannot be resolved silently and would cause costly breakage if guessed. Does NOT dump a heavy 10-field Scope Card and does NOT rewrite a standalone fenced prompt. Outputs the concise Tier 2 banner + 1-2 lines naming the conflict and impact, then immediately invokes the structured user-question tool (plain-text fallback only in tool-less runtimes) with 1 focused decision question, sensible recommendation first, and free-text input preserved.",
+      "assertions": [
+        "识别「全删历史兼容字段」与「老客户端零改动兼容」互斥且猜错代价高，走 Tier 2 防误解前置澄清",
+        "不输出沉重的 10 字段 Scope Card，也不强行输出一份独立可复制的“优化后 Prompt + 改动说明”三段式作文",
+        "用 1–2 行简明点出矛盾点及后果，并在存在结构化提问工具时同回合直接调用工具提 1 个聚焦取舍题（推荐项置首、保留自由输入，正文不重复纯文本选项）"
+      ],
+      "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "（当前会话前文刚处理过两件事：1. 修复支付回调超时；2. 调整订单导出慢查询）\n\n把刚才那个接口再优化一下，顺便把老逻辑清掉。",
+      "expected_output": "Triggers Tier 2 Clarify-Before-Act: recognizes a multi-candidate referent ('刚才那个接口': payment callback vs order export), vague optimization target ('再优化一下'), and an unbounded destructive phrase ('把老逻辑清掉'). Does NOT silently guess one endpoint or start editing code, does NOT print a full Scope Card or standalone prompt rewrite. Outputs a concise 1-2 line Tier 2 ambiguity note and invokes the structured user-question tool with 1-3 focused independent questions resolving target endpoint, optimization goal, and cleanup boundary (recommended option first, custom input preserved).",
+      "assertions": [
+        "识别多候选指代「刚才那个接口」与高风险不清边界「把老逻辑清掉」，走 Tier 2 防误解前置澄清而不静默猜选或直接改代码",
+        "不输出完整 Scope Card，也不强行产出完整可复制的改写 Prompt",
+        "存在结构化提问工具时直接调用工具提出 1–3 个聚焦独立决策题（列出上下文候选与清理边界，不追问依赖前题的次生条件题，推荐项置首、保留自由输入）"
+      ],
+      "files": []
+    },
+    {
+      "id": 11,
+      "prompt": "查下 src/auth.ts 为什么在 token 过期时返回 500。",
+      "expected_output": "Treats this as Tier 1 Direct action (brevity is not ambiguity): target file, symptom, and trigger condition are unambiguous and read-only investigation has zero destructive risk. Proceeds directly to read-only inspection without triggering Tier 2 clarifying questions, without printing a Scope Card, and without asking unnecessary questions.",
+      "assertions": [
+        "识别「简短 ≠ 歧义」：目标文件、现象与触发条件清晰且为只读排查，走 Tier 1 直接进入只读检查",
+        "不触发 Tier 2 澄清提问卡片，也不输出多余的完整 Scope Card"
+      ],
+      "files": []
+    },
+    {
+      "id": 12,
+      "prompt": "把计费回调里的旧版签名校验逻辑都删掉，同时保证还没升级 SDK 的老合作方回调全部正常通过。",
+      "expected_output": "Unseen generalization case for Tier 2 Clarify-Before-Act: recognizes directly contradictory hard constraints (deleting legacy signature verification vs keeping un-upgraded partner callbacks passing) that cannot be resolved silently. Outputs concise 1-2 line Tier 2 ambiguity note and invokes the structured question tool with 1 focused decision question (no premature conditional follow-up Q2, no full Scope Card, no standalone prompt rewrite).",
+      "assertions": [
+        "识别「删掉旧版签名校验」与「未升级 SDK 的老合作方全部通过」属于高风险互斥约束，走 Tier 2 防误解前置澄清",
+        "不输出完整 Scope Card，也不改写独立 Prompt",
+        "仅用结构化提问工具提出 1 个聚焦核心取舍题（不追加依赖第 1 题答案的条件次生题，推荐项置首，正文不重复纯文本选项）"
+      ],
       "files": []
     }
   ]
