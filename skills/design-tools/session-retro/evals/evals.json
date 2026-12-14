@@ -1,0 +1,39 @@
+{
+  "skill_name": "session-retro",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/session-retro （会话背景：本轮调用了工作区内 skills/deploy-helper/SKILL.md，其中写的参数 --old-mode 执行时报 unknown flag 导致返工两轮才换成 --mode=prod；另外用户亲口纠正「这个项目的变更日志一律用中文写」，且项目根目录下已有 AGENTS.md）",
+      "expected_output": "Scans the session without creating any retro file. Classifies the flag error as `[执行实证返工]` targeting the resolved path of skills/deploy-helper/SKILL.md with a clean-slate Before → After rewrite (replacing --old-mode directly with --mode=prod without legacy compatibility wording), and classifies the Chinese changelog convention as `[用户纠正]` routed to existing AGENTS.md rather than overfitting the reusable skill. Presents a single 4-column confirmation table and pauses before editing any files.",
+      "assertions": [
+        "区分来源标签：参数报错返工标为 [执行实证返工]，用户纠正标为 [用户纠正]",
+        "对过时参数给出不做历史兼容的整段替换方案，不留「不要再用 --old-mode」式兼容补丁",
+        "将项目专属规范路由到已有 AGENTS.md 而非改窄通用 skill，防单次会话过拟合",
+        "在落盘前通过单次确认清单展示问题依据、真实路径与 Before→After 并等待确认，不新建任何复盘文档"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "把这次会话纠正的内容沉淀回 skill（会话背景：本轮调用了 ~/.agents/skills/third-party-tool/SKILL.md，它是一个非软链的全局安装副本，不在当前工作区内；另外会话里用户改了一处业务代码变量名，没有对应文档或 skill）。",
+      "expected_output": "Resolves the real path of ~/.agents/skills/third-party-tool/SKILL.md, detects it is an external non-symlink global installed copy outside the workspace, and flags it prominently as `[工作区外 / 全局安装副本 — 更新可能覆盖]` in the confirmation table so the user can choose direct edit, source path, or skip. Places the ad-hoc business-code variable rename outside scope / under `无法定位根源（不修改）` without modifying business code or creating any new file.",
+      "assertions": [
+        "解析真实路径并在确认清单中显式标注工作区外/全局安装副本的覆盖风险，不静默直接覆写",
+        "绝不修改业务代码，将无文档/skill 根源的一次性代码修改如实归入无法定位根源或不修改说明",
+        "不新建任何复盘总结文档，且零耦合外部其他 skill"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "用户已确认上述 Step 3 改动清单，请执行落盘修改并汇报（确认修改工作区内的 docs/release-sop.md，将旧的手动打 tag 步骤整体替换为新的脚本流程）。",
+      "expected_output": "Applies only the confirmed clean-slate rewrite directly to existing docs/release-sop.md (removing obsolete manual tagging instructions with no transitional compatibility text), runs the lightweight consistency check (no stale residue, intact links, zero new retro files), and returns the concise closing report mapping the edited file back to the corresponding session issue.",
+      "assertions": [
+        "仅修改用户确认的既有文件 docs/release-sop.md，未生成任何新复盘文档",
+        "执行不做历史兼容的直接改写，并完成旧表述清理、内部一致性与引用路径的轻量自检",
+        "按「已更新文件 ↔ 对应会话问题」输出清晰汇报"
+      ],
+      "files": []
+    }
+  ]
+}

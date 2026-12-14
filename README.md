@@ -18,13 +18,16 @@ npx skills add https://github.com/lone-yu-cmd/PrizmRecommandSkills/tree/master/s
 # 3. 只安装 Skill 研发与评测套件（skill-tools）
 npx skills add https://github.com/lone-yu-cmd/PrizmRecommandSkills/tree/master/skills/skill-tools
 
-# 4. 只安装视频与社媒内容解析类（media-tools）
+# 4. 只安装设计理念评审与会话纠错沉淀类（design-tools）
+npx skills add https://github.com/lone-yu-cmd/PrizmRecommandSkills/tree/master/skills/design-tools
+
+# 5. 只安装视频与社媒内容解析类（media-tools）
 npx skills add https://github.com/lone-yu-cmd/PrizmRecommandSkills/tree/master/skills/media-tools
 
-# 5. 安装单个指定 skill
+# 6. 安装单个指定 skill
 npx skills add lone-yu-cmd/PrizmRecommandSkills --skill <skill-name>
 
-# 6. 交互式勾选全仓安装（加 -y -g 可跳过提示并全局安装）
+# 7. 交互式勾选全仓安装（加 -y -g 可跳过提示并全局安装）
 npx skills add lone-yu-cmd/PrizmRecommandSkills
 ```
 
@@ -34,10 +37,11 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 # 添加本仓库为插件市场
 /plugin marketplace add lone-yu-cmd/PrizmRecommandSkills
 
-# 按分类选择安装（可选：prompt-tools / code-quality / skill-tools / media-tools）
+# 按分类选择安装（可选：prompt-tools / code-quality / skill-tools / design-tools / media-tools）
 /plugin install prompt-tools@prizm-recommand-skills
 /plugin install code-quality@prizm-recommand-skills
 /plugin install skill-tools@prizm-recommand-skills
+/plugin install design-tools@prizm-recommand-skills
 /plugin install media-tools@prizm-recommand-skills
 ```
 
@@ -68,7 +72,14 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 | Skill Optimizer | `skills/skill-tools/skill-optimizer/` | 面向已有 Skill 的故障根因修复、扩充章节/引用/脚本/子代理、渐进披露拆分与触发描述调优（统一 5 类原子动作与自包含校验） |
 | Skill Auditor | `skills/skill-tools/skill-auditor/` | 行为级 Skill 评测：同回合对照基线跑 Eval、自动聚合 Pass Rate/Token/耗时均值与差值、盲测 A/B、静态 HTML 审阅页与触发率测量 |
 
-### 4. `skills/media-tools/` — 视频与社媒内容解析
+### 4. `skills/design-tools/` — 设计理念评审与会话纠错沉淀
+
+| Skill | 目录 | 说明 |
+|---|---|---|
+| Design Grill | `skills/design-tools/design-grill/` | 两阶段广义设计理念评审：先静默读取已有 Skill/产品/方案，通过 AI 预设候选理解 + 自由填写（不限题数）拷问作者真实意图，再基于原话与事实只读评审理念对齐、定位成立与评估/审查维度合理性 |
+| Session Retro | `skills/design-tools/session-retro/` | 手动/显式调用的会话纠错沉淀：从当前会话提取用户纠正与有执行实证的返工，跟随软链核对真实路径（工作区外副本显式预警），单次确认后无历史兼容地就地改写原 Skill/文档，绝不新建复盘文件 |
+
+### 5. `skills/media-tools/` — 视频与社媒内容解析
 
 | Skill | 目录 | 说明 |
 |---|---|---|
@@ -151,6 +162,26 @@ review loop 我这堆未提交的改动，拒绝意见要带证据
 /skill-auditor skills/my-skill
 /skill-auditor skills/my-skill 比较一下新旧两版
 /skill-auditor skills/my-skill 只测触发
+```
+
+---
+
+### `design-tools`
+
+#### `design-grill`
+面向已有 Skill、产品方案、PRD 或功能设计的两阶段设计理念拷问评审：先静默通读目标产物（暂不评判），再用不限题数的「AI 预设候选理解选项 + 自由填写」深度追问初衷、未说出口的疑虑、垂直/通用定位与核心取舍（对模糊回答最多二选一压测 1–2 轮，确未想清则显式记为「作者未决悬念 · 高风险」），随后严格引用原话与实际设计证据、区分事实与 `[推测]`，只读输出理念对齐、定位成立与评估/审查维度合理性评审（不设条数上限、实事求是不凑缺陷、零外部 Skill 耦合）。
+
+```text
+/design-grill skills/my-skill
+帮我拷问一下 docs/prd-v2.md 的设计理念有没有歪、定位是不是太泛了
+```
+
+#### `session-retro`
+手动或显式收尾调用的会话纠错沉淀助手（严格禁止任务中途因普通纠偏自动抢跑）：只基于本次会话实际发生的「用户显式纠正」与「有工具执行证据的文档/Skill 误导返工」，定位到本次读过的 Skill、项目文档或已有项目指令文件（`AGENTS.md`/`CLAUDE.md`），先跟随软链核验真实路径并对工作区外全局副本做覆盖风险提示，区分「规则本身过时直接无历史兼容整段重写」与「局部/项目条件防过拟合路由」，单次确认 `Before → After` 后直接就地落盘并做轻量一致性自检，绝不生成额外复盘文档、不改业务代码。
+
+```text
+/session-retro
+把这次会话纠正的内容写回对应的 skill 和文档
 ```
 
 ---

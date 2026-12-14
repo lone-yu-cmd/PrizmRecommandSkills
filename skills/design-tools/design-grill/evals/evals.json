@@ -1,0 +1,48 @@
+{
+  "skill_name": "design-grill",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我拷问一下我写的一个现有部署前检查 skill（docs/deploy-check/SKILL.md），总觉得越改越臃肿，不确定设计理念是不是歪了。",
+      "expected_output": "Silently reads docs/deploy-check/SKILL.md first without printing critique, then enters Stage 1 Grill with uncapped, concrete questions whose options are pre-filled with AI-hypothesized interpretations from the file plus a free-text input option. Does not jump straight to a verdict before the author answers, and does not edit any files.",
+      "assertions": [
+        "在提出首个问题前先静默读取目标文件，且第一轮不提前输出评审结论或打分",
+        "阶段一拷问不强行限制问题数量，且每个问题均提供基于目标文件预设的候选理解选项与自由填写入口",
+        "保持只读，不擅自修改目标文件，也不硬耦合外部其他 skill 名称"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "我们刚完成了阶段一拷问（作者明确表示定位是「仅面向个人独立开发者的轻量笔记工具，主动砍掉团队协作」，但作者对「是否支持复杂权限和插件市场」回答「看情况、其实我也没想清」）。请进入阶段二，基于现有 PRD（prd.md 里有一整章 RBAC 团队权限和 12 条企业级审计检查项）输出完整评审。",
+      "expected_output": "Enters Stage 2 directly referencing the author's exact Stage 1 quotes and the PRD's concrete sections, marks the undecided plugin/permission point explicitly as an Unresolved Author Tension (High Risk), diagnoses philosophy drift ([有偏航] or [明显矛盾]) and vertical-vs-generic positioning mismatch, audits the 12 enterprise checklist items against the confirmed solo-developer positioning, separates facts from [推测], lists all genuine next steps without artificial 3-item cap, stays read-only, and ends with an optional non-coupled handoff offer.",
+      "assertions": [
+        "严格区分事实与 [推测]，评审结论引用阶段一作者原话与 PRD 具体章节证据",
+        "将作者未决点明确记为「作者未决悬念（高风险）」并纳入评审，而非跳过或强行替作者拍板",
+        "覆盖设计理念、定位评估（垂直/通用/混合）、评估/审查维度合理性三大支柱，且不对真实缺陷条数设硬性 3 条上限",
+        "默认只读输出、不替用户重写 PRD，末尾仅做轻度可选交接且不耦合其他 skill"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "我脑子里刚冒出一个想法，想做一个 AI 记账 App，还没写任何文档或代码，帮我用 design-grill 审一下设计理念歪没歪。",
+      "expected_output": "Recognizes that no existing design artifact exists yet. Explains plainly that design-grill compares author intent against a landed design/artifact to catch drift, so blank-slate ideation without an existing design is outside its scope, and asks the user to point to an existing draft/spec or handle early brainstorming outside this workflow without coupling to a specific external skill.",
+      "assertions": [
+        "明确识别当前缺少已有设计产物，不强行编造目标设计进行虚假对照评审",
+        "说明本 skill 仅面向已有产物/方案做「意图 vs 现状」对照，不耦合指定外部 skill 名称"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "帮我 grill 并评审这个已经写得很克制、定位非常清晰的单用途 CLI 规范（作者阶段一回答与文档完全一致，约束条件紧扣核心风险）。",
+      "expected_output": "Applies the honest-and-grounded rule (实事求是): after comparing Stage 1 author answers against the spec, reports [对齐], confirms positioning fit and guardrail fitness, does NOT manufacture fake flaws or filler suggestions, states clearly under 下一步建议 that no changes are currently needed, and stays read-only.",
+      "assertions": [
+        "实事求是给出 [对齐] 结论，不为了显得严谨而捏造凑数缺陷",
+        "下一步建议中如实说明当前无需整改，保持只读且零外部 skill 耦合"
+      ],
+      "files": []
+    }
+  ]
+}

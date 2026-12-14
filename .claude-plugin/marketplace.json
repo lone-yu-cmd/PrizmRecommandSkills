@@ -47,6 +47,18 @@
       ]
     },
     {
+      "name": "design-tools",
+      "displayName": "Design Tools",
+      "description": "面向 Skill、产品方案与项目文档的设计理念拷问评审及会话纠错就地沉淀 skills。",
+      "category": "productivity",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/design-tools/design-grill",
+        "./skills/design-tools/session-retro"
+      ]
+    },
+    {
       "name": "media-tools",
       "displayName": "Media & Social Tools",
       "description": "视频片内口播与关键帧深度总结、20+ 社媒短视频公开链接解析与本地归档 skills。",
