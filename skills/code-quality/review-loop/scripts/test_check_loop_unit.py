@@ -42,6 +42,7 @@ class TestNormalizationAndIdentity(unittest.TestCase):
         self.assertIsNone(check_loop.claim_identity("src/a.py:10 | defect"))
         self.assertIsNone(check_loop.claim_identity("single"))
         self.assertIsNone(check_loop.claim_identity("a | b | c | stray"))
+        self.assertIsNone(check_loop.claim_identity("a |   | c"))
 
     def test_settled_identity_valid_and_malformed(self):
         settled = check_loop.settled_identity(
@@ -53,6 +54,7 @@ class TestNormalizationAndIdentity(unittest.TestCase):
         self.assertIsNone(check_loop.settled_identity("src/a.py:10 | defect | null deref"))
         self.assertIsNone(check_loop.settled_identity("a | b"))
         self.assertIsNone(check_loop.settled_identity("a | b | c | d | e"))
+        self.assertIsNone(check_loop.settled_identity("a | b | c |   "))
 
     def test_settled_identities_collects_and_skips_malformed(self):
         entries = [

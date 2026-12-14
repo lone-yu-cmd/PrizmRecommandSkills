@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """
-Read-only Git safety, entry-mode scope, and pre-commit guard for fix-and-commit-loop.
+Read-only Git safety, entry-mode scope, and pre-commit guard for dev-commit-loop.
 
 This script NEVER modifies repository state, never stages files, never commits,
 and never pushes. It inspects git state and emits JSON for:
   - snapshot: record pre-existing dirty files and content hashes before Mode A/C edits
   - resolve-base: resolve Mode C commit diff base (handling root commits and clean trees)
-  - preflight: verify workspace root, branch/rebase state, scoped staging candidate list,
-    pre-existing dirty-file overlap, and suspected secret/credential file collisions
+  - preflight: verify hard safety blockers (workspace root, branch/rebase state,
+    pre-existing staged index entries, suspected secret files), separate confirmable
+    dirty-file overlaps (`needs_overlap_confirmation`), classify `docs_only`, and
+    emit explicit safe staging path lists.
 """
 
 import argparse
@@ -27,6 +29,21 @@ SAFE_ENV_BASENAMES = {
     ".env.template",
     ".env.dist",
     ".env.schema",
+}
+
+DOC_EXTENSIONS = {".md", ".mdx", ".txt", ".rst", ".adoc", ".org"}
+DOC_EXACT_STEMS = {
+    "readme",
+    "license",
+    "copying",
+    "notice",
+    "changelog",
+    "history",
+    "authors",
+    "contributors",
+    "contributing",
+    "code_of_conduct",
+    "security",
 }
 
 SECRET_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".jks", ".keystore")
@@ -104,7 +121,6 @@ def parse_porcelain_z(repo):
         xy = record[:2]
         path = record[3:]
         entries[path] = xy
-        # Renames/copies emit an extra NUL-terminated original path right after.
         if xy[0] in ("R", "C") or xy[1] in ("R", "C"):
             orig_end = raw.find(b"\x00", idx)
             if orig_end != -1:
@@ -144,6 +160,20 @@ def is_suspected_secret(rel_path):
     if any(lower_base.endswith(suffix) for suffix in SECRET_SUFFIXES):
         return True
     if SECRET_REGEX.search(normalized):
+        return True
+    return False
+
+
+def is_doc_file(rel_path):
+    """Return True if path is a pure documentation/plain-text non-executable file."""
+    if is_suspected_secret(rel_path):
+        return False
+    normalized = rel_path.replace("\\", "/")
+    p = Path(normalized)
+    suffix = p.suffix.lower()
+    if suffix in DOC_EXTENSIONS:
+        return True
+    if not suffix and p.name.lower() in DOC_EXACT_STEMS:
         return True
     return False
 
@@ -291,6 +321,8 @@ def cmd_preflight(args):
                     "git_safety_ok": False,
                     "git_safety_reason": f"Not a git repository: {err}",
                     "has_changes_to_commit": False,
+                    "needs_overlap_confirmation": False,
+                    "docs_only": False,
                 }
             )
         )
@@ -301,17 +333,17 @@ def cmd_preflight(args):
     in_progress = check_in_progress_ops(git_dir) if git_dir else []
     status_map = parse_porcelain_z(root)
 
-    reasons = []
+    hard_reasons = []
     if args.expected_root:
         expected = os.path.realpath(args.expected_root)
         if root != expected:
-            reasons.append(f"workspace root moved from {expected} to {root}")
+            hard_reasons.append(f"workspace root moved from {expected} to {root}")
 
     if is_detached:
-        reasons.append("detached HEAD (refuse auto-commit without a branch)")
+        hard_reasons.append("detached HEAD (refuse auto-commit without a branch)")
 
     if in_progress:
-        reasons.append(f"git operation in progress ({', '.join(in_progress)})")
+        hard_reasons.append(f"git operation in progress ({', '.join(in_progress)})")
 
     unmerged = [
         p
@@ -319,7 +351,7 @@ def cmd_preflight(args):
         if "U" in xy or xy in ("AA", "DD")
     ]
     if unmerged:
-        reasons.append(f"unmerged conflict paths: {', '.join(unmerged)}")
+        hard_reasons.append(f"unmerged conflict paths: {', '.join(unmerged)}")
 
     preexisting = {}
     if args.preexisting_snapshot:
@@ -347,30 +379,31 @@ def cmd_preflight(args):
                         preexisting_staged.append(rel_path)
             else:
                 candidate_files.append(rel_path)
-        if dirty_overlap:
-            reasons.append(
-                "pre-existing dirty files were also edited by this loop (confirm staging manually): "
-                + ", ".join(dirty_overlap)
-            )
         if preexisting_staged:
-            reasons.append(
+            hard_reasons.append(
                 "pre-existing staged files in git index would be included by git commit: "
                 + ", ".join(preexisting_staged)
             )
     else:
-        # Mode B reviews the user's current uncommitted workspace changes.
         candidate_files = sorted(status_map.keys())
 
-    suspected_secrets = [p for p in candidate_files if is_suspected_secret(p)]
+    all_in_scope = sorted(set(candidate_files) | set(dirty_overlap))
+    suspected_secrets = [p for p in all_in_scope if is_suspected_secret(p)]
     if suspected_secrets:
-        reasons.append(
+        hard_reasons.append(
             "suspected secret/credential files in candidate commit scope: "
             + ", ".join(suspected_secrets)
         )
 
     safe_files_to_stage = [p for p in candidate_files if p not in suspected_secrets]
-    has_changes = bool(candidate_files) or bool(dirty_overlap)
-    git_safety_ok = len(reasons) == 0
+    safe_overlap_files = [p for p in dirty_overlap if p not in suspected_secrets]
+    all_safe_with_overlap = sorted(set(safe_files_to_stage) | set(safe_overlap_files))
+    needs_overlap_confirmation = bool(safe_overlap_files)
+    has_changes = bool(all_in_scope)
+    docs_only = bool(all_safe_with_overlap) and not suspected_secrets and all(
+        is_doc_file(p) for p in all_safe_with_overlap
+    )
+    git_safety_ok = len(hard_reasons) == 0
 
     print(
         json.dumps(
@@ -383,13 +416,16 @@ def cmd_preflight(args):
                 "inProgressOps": in_progress,
                 "mode": args.mode,
                 "has_changes_to_commit": has_changes,
+                "docs_only": docs_only,
+                "needs_overlap_confirmation": needs_overlap_confirmation,
                 "filesToStage": safe_files_to_stage,
+                "allCandidateFilesWithOverlap": all_safe_with_overlap,
                 "excludedPreexistingDirty": excluded_preexisting,
                 "preexistingStagedFiles": preexisting_staged,
-                "dirtyOverlap": dirty_overlap,
+                "dirtyOverlap": safe_overlap_files,
                 "suspectedSecretFiles": suspected_secrets,
                 "git_safety_ok": git_safety_ok,
-                "git_safety_reason": "; ".join(reasons),
+                "git_safety_reason": "; ".join(hard_reasons),
             }
         )
     )

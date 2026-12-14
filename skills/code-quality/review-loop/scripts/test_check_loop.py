@@ -3,7 +3,7 @@
 Contract tests for check_loop.py.
 
 Run after touching the gate or its contract:
-    python3 "$SKILL_DIR/scripts/test_check_loop.py"
+    python3 -B "$SKILL_DIR/scripts/test_check_loop.py"
 
 Exits 0 when every case matches, 1 otherwise. No external dependencies.
 """
@@ -19,12 +19,12 @@ GATE = Path(__file__).with_name("check_loop.py")
 
 def call(payload):
     result = subprocess.run(
-        [sys.executable, str(GATE)], input=json.dumps(payload), capture_output=True, text=True
+        [sys.executable, "-B", str(GATE)], input=json.dumps(payload), capture_output=True, text=True
     )
     return result.returncode, (json.loads(result.stdout) if result.stdout.strip() else None)
 
 
-def claims(*keys, accepted=0, rejected=0, waived=0, backlog=0, **overrides):
+def claims(*keys, accepted=0, rejected=0, waived=0, backlog=0, withdrawn=0, **overrides):
     payload = {
         "reviewer_result": "NEEDS_FIXES",
         "round": 1,
@@ -33,6 +33,7 @@ def claims(*keys, accepted=0, rejected=0, waived=0, backlog=0, **overrides):
         "rejected_count": rejected,
         "waived_count": waived,
         "backlog_count": backlog,
+        "withdrawn_count": withdrawn,
         "verification": "not-run",
         "novelty_history": [],
         "settled_claims": [],
@@ -85,6 +86,45 @@ CASES = [
         "backlog-only claims with failed verification exit as VERIFICATION_FAILED",
         claims("src/a.ts:10 | consistency | naming", backlog=1, verification="failed"),
         lambda o: o["endLoop"] and o["verdict"] == "VERIFICATION_FAILED",
+    ),
+    (
+        "rebuttal-withdrawn claims with passing verification exit as PASS",
+        claims("src/a.ts:10 | security | missing auth", withdrawn=1, verification="passed"),
+        lambda o: o["endLoop"] and o["verdict"] == "PASS" and o["exitReason"] == "rebuttal-withdrawn-pass",
+    ),
+    (
+        "rebuttal-withdrawn claims without verification exit as PASS_UNVERIFIED",
+        claims("src/a.ts:10 | security | missing auth", withdrawn=1, verification="not-run"),
+        lambda o: o["endLoop"]
+        and o["verdict"] == "PASS_UNVERIFIED"
+        and o["exitReason"] == "rebuttal-withdrawn-unverified",
+    ),
+    (
+        "rebuttal-withdrawn + backlog with passing verification exit as PASS",
+        claims(
+            "src/a.ts:10 | security | missing auth",
+            "src/a.ts:20 | consistency | naming",
+            withdrawn=1,
+            backlog=1,
+            verification="passed",
+        ),
+        lambda o: o["endLoop"] and o["verdict"] == "PASS" and o["exitReason"] == "backlog-only-pass",
+    ),
+    (
+        "rebuttal-withdrawn + failed verification exits VERIFICATION_FAILED",
+        claims("src/a.ts:10 | security | missing auth", withdrawn=1, verification="failed"),
+        lambda o: o["endLoop"] and o["verdict"] == "VERIFICATION_FAILED",
+    ),
+    (
+        "withdrawn + unresolved rejected still exits ALL_REJECTED",
+        claims(
+            "src/a.ts:10 | security | missing auth",
+            "src/a.ts:20 | defect | race",
+            withdrawn=1,
+            rejected=1,
+            verification="passed",
+        ),
+        lambda o: o["endLoop"] and o["verdict"] == "ALL_REJECTED",
     ),
     (
         "rejected or waived claims with backlog still end as ALL_REJECTED",
@@ -177,19 +217,24 @@ CASES = [
         lambda o: o["verdict"] is None and "verification must be" in o["reason"],
     ),
     (
-        "claim identity needs three fields",
+        "claim identity needs three non-empty fields",
         claims("src/a.ts:10 | defect"),
         lambda o: o["verdict"] is None and "claim key needs" in o["reason"],
     ),
     (
-        "settled entries need four fields of content",
-        claims("a | defect | a", accepted=1, settled_claims=["src/a.ts:10 | defect"]),
+        "claim identity rejects empty middle field",
+        claims("src/a.ts:10 |   | missing dim", accepted=1),
+        lambda o: o["verdict"] is None and "non-empty fields" in o["reason"],
+    ),
+    (
+        "settled entries need four non-empty fields",
+        claims("a | defect | a", accepted=1, settled_claims=["src/a.ts:10 | defect | msg |   "]),
         lambda o: o["verdict"] is None and "settled_claims entry needs" in o["reason"],
     ),
     (
         "a claim key with a stray pipe is rejected",
         claims("src/a.ts:10 | defect | null deref | stray note", accepted=1),
-        lambda o: o["verdict"] is None and "exactly three fields" in o["reason"],
+        lambda o: o["verdict"] is None and "exactly three non-empty fields" in o["reason"],
     ),
     (
         "booleans are not counts",
@@ -204,7 +249,10 @@ CASES = [
     (
         "counts are echoed for the summary",
         claims("a | defect | x", "b | defect | y", "c | consistency | z", accepted=2, backlog=1),
-        lambda o: not o["endLoop"] and o["counts"]["accepted_count"] == 2 and o["newClaimCount"] == 3,
+        lambda o: not o["endLoop"]
+        and o["counts"]["accepted_count"] == 2
+        and o["counts"]["withdrawn_count"] == 0
+        and o["newClaimCount"] == 3,
     ),
 ]
 
@@ -218,7 +266,7 @@ def main():
         failures += 0 if ok else 1
 
     result = subprocess.run(
-        [sys.executable, str(GATE)], input="{not json", capture_output=True, text=True
+        [sys.executable, "-B", str(GATE)], input="{not json", capture_output=True, text=True
     )
     output = json.loads(result.stdout)
     ok = result.returncode == 1 and output["endLoop"] is False and output["verdict"] is None
@@ -250,7 +298,7 @@ def main():
             "backlog_count": 0,
         }
         state_run = subprocess.run(
-            [sys.executable, str(GATE), "--state-file", str(state_file)],
+            [sys.executable, "-B", str(GATE), "--state-file", str(state_file)],
             input=json.dumps(state_payload),
             capture_output=True,
             text=True,

@@ -5,10 +5,11 @@ Loop exit gate for the review-loop skill (claim-level contract).
 Design goals:
 - The gate decides the exit, not the model. Every branch returns a verdict or an
   explicit rejection; there is no "self-declared pass" path.
-- Findings are claims with stable keys, so novelty is computed mechanically
-  instead of trusting a self-reported count.
-- Convergence is measured on *new* claims, not on volume: re-raising a settled
-  claim must not look like progress.
+- Findings are claims with stable non-empty 3-field keys, so novelty is computed
+  mechanically instead of trusting a self-reported count.
+- Rebuttal withdrawals confirmed by the Reviewer/Verifier (`withdrawn_count`)
+  resolve false positives cleanly without triggering ALL_REJECTED, while
+  unresolved disputes (`rejected_count` / `waived_count`) still escalate to humans.
 - A PASS cannot outrank a failed verification, and a PASS without a verification
   run is labelled honestly instead of being reported as assurance.
 
@@ -19,56 +20,6 @@ fields (`round`, `novelty_history`, `settled_claims`, `max_rounds`,
 `novelty_history`, `settled_claims`, `dimensions`, and `verification` are
 atomically written back on any non-rejected call. Without `--state-file`,
 callers pass all fields explicitly via stdin.
-
-Usage:
-    echo '{"reviewer_result":"PASS","claim_keys":[],"accepted_count":0,
-           "rejected_count":0,"waived_count":0,"backlog_count":0}' \
-      | python3 "$SKILL_DIR/scripts/check_loop.py" --state-file "$REVIEW_LOOP_DIR/state.json"
-
-Input:
-    reviewer_result  "PASS" | "NEEDS_FIXES"
-    round            int >= 1, current 1-based review round
-    claim_keys       [str] this round's distinct claims, each
-                     "<location> | <dimension> | <short problem>"
-    accepted_count   int, claims to fix now
-    rejected_count   int, claims disproved with evidence
-    waived_count     int, claims accepted but deliberately not fixed
-    backlog_count    int, medium/low claims parked outside the loop
-    verification     "passed" | "failed" | "not-run" (last verify_cmd run)
-    novelty_history  [int] new-claim count per completed round
-    settled_claims   [str] settled entries
-                     "<location> | <dimension> | <problem> | <evidence or reason>"
-    max_rounds       int, default 10
-    reviewer_mode    "isolated" | "self"
-
-Output:
-    endLoop, verdict, exitReason, reason, round, maxRounds, independent,
-    divergenceWarning, dimensions, historyRepaired, newClaimCount,
-    counts, novelty_history, settled_claims
-
-Verdicts: PASS | PASS_UNVERIFIED | VERIFICATION_FAILED | ALL_REJECTED |
-          NEEDS_FIXES | null (input rejected or loop continues)
-
-Exit order:
-    1. invalid or inconsistent input                → endLoop=false, verdict=null
-    2. PASS + verification="failed"                 → VERIFICATION_FAILED (verification-failed)
-    3. PASS + verification="not-run"                → PASS_UNVERIFIED (reviewer-pass-unverified)
-    4. PASS + verification="passed"                 → PASS (reviewer-pass)
-    5. accepted_count == 0 + verification="failed"  → VERIFICATION_FAILED (verification-failed)
-    6. accepted_count == 0, rejected_count == 0, waived_count == 0, backlog_count > 0
-                                                    → PASS (backlog-only-pass) when verification="passed",
-                                                      or PASS_UNVERIFIED (backlog-only-unverified) when verification="not-run"
-    7. accepted_count == 0 (at least one rejected or waived)
-                                                    → ALL_REJECTED (no-accepted-claims)
-    8. round >= max_rounds with accepted work       → NEEDS_FIXES (max-rounds)
-    9. otherwise                                    → continue (endLoop=false, verdict=null)
-
-Divergence: triggers when a delta round produces strictly more new claims than
-the prior round (`novelty_history[-1] > novelty_history[-2]`), or when three
-consecutive rounds fail to decrease with non-zero new claims
-(`novelty_history[-3] <= novelty_history[-2] <= novelty_history[-1]` and
-`novelty_history[-1] > 0`). It sets `divergenceWarning` and pins `dimensions`
-to `["goal-alignment", "defect"]` so the next round stops hunting style nits.
 """
 
 import argparse
@@ -81,7 +32,13 @@ DEFAULT_MAX_ROUNDS = 10
 ALLOWED_REVIEWER_RESULTS = {"PASS", "NEEDS_FIXES"}
 ALLOWED_REVIEWER_MODES = {"isolated", "self"}
 ALLOWED_VERIFICATION = {"passed", "failed", "not-run"}
-COUNT_FIELDS = ("accepted_count", "rejected_count", "waived_count", "backlog_count")
+COUNT_FIELDS = (
+    "accepted_count",
+    "rejected_count",
+    "waived_count",
+    "backlog_count",
+    "withdrawn_count",
+)
 FULL_DIMENSIONS = ["goal-alignment", "defect", "completeness", "consistency", "security"]
 REDUCED_DIMENSIONS = ["goal-alignment", "defect"]
 
@@ -97,22 +54,22 @@ def normalize(text):
 
 
 def split_entry(entry):
-    """Split a pipe-delimited claim or waiver entry into its parts."""
+    """Split a pipe-delimited claim or settled entry into stripped parts."""
     return [part.strip() for part in entry.split("|")]
 
 
 def claim_identity(entry):
     """Return the 3-field identity used for dedupe and novelty, or None if malformed."""
     parts = split_entry(entry)
-    if len(parts) != 3:
+    if len(parts) != 3 or any(not p for p in parts):
         return None
     return normalize(" | ".join(parts))
 
 
 def settled_identity(entry):
-    """Return the 3-field identity of a settled entry, or None if it lacks a reason."""
+    """Return the 3-field identity of a settled entry, or None if malformed."""
     parts = split_entry(entry)
-    if len(parts) != 4:
+    if len(parts) != 4 or any(not p for p in parts):
         return None
     return normalize(" | ".join(parts[:3]))
 
@@ -203,7 +160,7 @@ def check_exit_condition(data):
         )
     if any(settled_identity(entry) is None for entry in raw_settled):
         return error_response(
-            "Rejected: every settled_claims entry needs exactly four fields: "
+            "Rejected: every settled_claims entry needs exactly four non-empty fields: "
             "'<location> | <dimension> | <problem> | <evidence or reason>' — do not use '|' inside a field.",
             current_round=current_round,
             max_rounds=max_rounds,
@@ -222,7 +179,7 @@ def check_exit_condition(data):
         )
     if any(claim_identity(entry) is None for entry in raw_keys):
         return error_response(
-            "Rejected: every claim key needs exactly three fields: "
+            "Rejected: every claim key needs exactly three non-empty fields: "
             "'<location> | <dimension> | <short problem>' — do not use '|' inside a field.",
             current_round=current_round,
             max_rounds=max_rounds,
@@ -245,7 +202,7 @@ def check_exit_condition(data):
 
     if sum(counts.values()) != len(raw_keys):
         return error_response(
-            "Rejected: accepted + rejected + waived + backlog must equal the number of claim keys "
+            "Rejected: accepted + rejected + waived + backlog + withdrawn must equal the number of claim keys "
             f"({sum(counts.values())} != {len(raw_keys)}).",
             current_round=current_round,
             max_rounds=max_rounds,
@@ -388,25 +345,48 @@ def check_exit_condition(data):
         if (
             counts["rejected_count"] == 0
             and counts["waived_count"] == 0
-            and counts["backlog_count"] > 0
+            and (counts["backlog_count"] > 0 or counts["withdrawn_count"] > 0)
         ):
+            if counts["backlog_count"] > 0:
+                detail = (
+                    f"{counts['backlog_count']} non-blocking backlog item(s)"
+                    + (
+                        f" and {counts['withdrawn_count']} reviewer-withdrawn false positive(s)"
+                        if counts["withdrawn_count"] > 0
+                        else ""
+                    )
+                )
+                if verification == "not-run":
+                    return {
+                        **common,
+                        "verdict": "PASS_UNVERIFIED",
+                        "exitReason": "backlog-only-unverified",
+                        "reason": f"Round {current_round}: only {detail} remained with no verification run.",
+                    }
+                return {
+                    **common,
+                    "verdict": "PASS",
+                    "exitReason": "backlog-only-pass",
+                    "reason": f"Round {current_round}: only {detail} remained and verification passed",
+                }
+            # Pure rebuttal-withdrawn pass (backlog_count == 0, withdrawn_count > 0)
             if verification == "not-run":
                 return {
                     **common,
                     "verdict": "PASS_UNVERIFIED",
-                    "exitReason": "backlog-only-unverified",
+                    "exitReason": "rebuttal-withdrawn-unverified",
                     "reason": (
-                        f"Round {current_round}: all {counts['backlog_count']} claim(s) were non-blocking backlog items "
-                        "with no verification run."
+                        f"Round {current_round}: all {counts['withdrawn_count']} claim(s) were withdrawn "
+                        "after reviewer/verifier rebuttal re-confirmation with no verification run."
                     ),
                 }
             return {
                 **common,
                 "verdict": "PASS",
-                "exitReason": "backlog-only-pass",
+                "exitReason": "rebuttal-withdrawn-pass",
                 "reason": (
-                    f"Round {current_round}: all {counts['backlog_count']} claim(s) were non-blocking backlog items "
-                    "and verification passed"
+                    f"Round {current_round}: all {counts['withdrawn_count']} claim(s) were withdrawn "
+                    "after reviewer/verifier rebuttal re-confirmation and verification passed"
                 ),
             }
         return {
@@ -416,7 +396,7 @@ def check_exit_condition(data):
             "reason": (
                 f"Round {current_round}: no claim was accepted "
                 f"({counts['rejected_count']} rejected, {counts['waived_count']} waived, "
-                f"{counts['backlog_count']} backlogged)"
+                f"{counts['backlog_count']} backlogged, {counts['withdrawn_count']} withdrawn)"
             ),
         }
 

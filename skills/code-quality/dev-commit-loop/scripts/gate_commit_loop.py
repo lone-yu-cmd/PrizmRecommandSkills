@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
 """
-Loop exit and local-commit authorization gate for the fix-and-commit-loop skill.
+Loop exit and local-commit authorization gate for the dev-commit-loop skill.
 
 Design goals:
 - The gate decides both loop termination and whether local `git commit` is allowed.
-- Every branch returns a deterministic verdict + commitAction or an explicit rejection.
-- A failing verification outranks a reviewer PASS and always blocks commit.
-- PASS_UNVERIFIED holds for user confirmation unless allow_unverified_commit=true.
-- Clean Mode C rescans with no new edits (has_changes_to_commit=false) exit PASS
-  with commitAction="skip-no-changes" so no empty commit is attempted.
-- Unsafe git state (detached HEAD, merge/rebase, dirty overlap, secret file) always
-  blocks auto-commit even after PASS.
-
-Usage:
-    echo '{"reviewer_result":"PASS","claim_keys":[],"accepted_count":0,
-           "rejected_count":0,"waived_count":0,"backlog_count":0,
-           "has_changes_to_commit":true,"git_safety_ok":true}' \
-      | python3 "$SKILL_DIR/scripts/gate_commit_loop.py" --state-file "$LOOP_DIR/state.json"
+- Rebuttal withdrawals confirmed by the Reviewer/Verifier (`withdrawn_count`)
+  resolve false positives cleanly without triggering ALL_REJECTED.
+- Hard git safety failures (detached HEAD, rebase/merge, secret files, unrelated
+  pre-existing staged index entries) ALWAYS outrank soft confirmations.
+- Confirmable dirty-file overlaps (`needs_overlap_confirmation`) pause cleanly
+  for one-shot user confirmation (`confirm-dirty-overlap`) rather than acting as
+  an opaque fatal error.
+- Docs/comment-only changes without a test runner (`docs_or_comments_only=true`)
+  may commit locally after clean review (`PASS_UNVERIFIED`), while code changes
+  without verification still hold for user confirmation (`hold-for-confirmation`).
 """
 
 import argparse
@@ -29,7 +26,13 @@ DEFAULT_MAX_ROUNDS = 10
 ALLOWED_REVIEWER_RESULTS = {"PASS", "NEEDS_FIXES"}
 ALLOWED_REVIEWER_MODES = {"isolated", "self"}
 ALLOWED_VERIFICATION = {"passed", "failed", "not-run"}
-COUNT_FIELDS = ("accepted_count", "rejected_count", "waived_count", "backlog_count")
+COUNT_FIELDS = (
+    "accepted_count",
+    "rejected_count",
+    "waived_count",
+    "backlog_count",
+    "withdrawn_count",
+)
 FULL_DIMENSIONS = ["goal-alignment", "defect", "completeness", "consistency", "security"]
 REDUCED_DIMENSIONS = ["goal-alignment", "defect"]
 
@@ -129,9 +132,12 @@ def evaluate_commit_decision(
     end_loop,
     verdict,
     has_changes_to_commit,
+    docs_or_comments_only,
     allow_unverified_commit,
     git_safety_ok,
     git_safety_reason,
+    needs_overlap_confirmation,
+    allow_dirty_overlap,
 ):
     """Compute commitAllowed, commitAction, and commitReason from loop outcome and git preflight."""
     if not end_loop:
@@ -155,23 +161,38 @@ def evaluate_commit_decision(
             f"Verdict is {verdict}, and no new working-tree changes exist to commit.",
         )
 
-    if verdict == "PASS_UNVERIFIED" and not allow_unverified_commit:
-        return (
-            False,
-            "hold-for-confirmation",
-            "Review passed without an executable verification run (PASS_UNVERIFIED); "
-            "hold for user confirmation before committing locally.",
-        )
-
     if not git_safety_ok:
         detail = f": {git_safety_reason}" if git_safety_reason else ""
         return (
             False,
             "block-unsafe-git",
-            f"Auto-commit blocked by git safety preflight{detail}.",
+            f"Auto-commit blocked by hard git safety preflight{detail}.",
+        )
+
+    if needs_overlap_confirmation and not allow_dirty_overlap:
+        return (
+            False,
+            "confirm-dirty-overlap",
+            "Loop edits overlap with pre-existing dirty file(s); "
+            "confirm once with the user whether to include them in the local commit.",
+        )
+
+    if verdict == "PASS_UNVERIFIED" and not docs_or_comments_only and not allow_unverified_commit:
+        return (
+            False,
+            "hold-for-confirmation",
+            "Code changes passed review without an executable verification run (PASS_UNVERIFIED); "
+            "hold for user confirmation before committing locally.",
         )
 
     if verdict == "PASS_UNVERIFIED":
+        if docs_or_comments_only:
+            return (
+                True,
+                "commit",
+                "Verdict is PASS_UNVERIFIED on documentation/comment-only changes with clean git preflight; "
+                "local git commit is authorized (never git push).",
+            )
         return (
             True,
             "commit",
@@ -263,7 +284,7 @@ def check_exit_condition(data):
 
     if sum(counts.values()) != len(raw_keys):
         return error_response(
-            "Rejected: accepted + rejected + waived + backlog must equal the number of claim keys "
+            "Rejected: accepted + rejected + waived + backlog + withdrawn must equal the number of claim keys "
             f"({sum(counts.values())} != {len(raw_keys)}).",
             current_round=current_round,
             max_rounds=max_rounds,
@@ -306,38 +327,27 @@ def check_exit_condition(data):
             counts=counts,
         )
 
-    has_changes_to_commit = data.get("has_changes_to_commit", False)
-    if not is_bool(has_changes_to_commit):
-        return error_response(
-            "Rejected: has_changes_to_commit must be a boolean.",
-            current_round=current_round,
-            max_rounds=max_rounds,
-            settled_claims=raw_settled,
-            independent=independent,
-            counts=counts,
-        )
-
-    allow_unverified_commit = data.get("allow_unverified_commit", False)
-    if not is_bool(allow_unverified_commit):
-        return error_response(
-            "Rejected: allow_unverified_commit must be a boolean.",
-            current_round=current_round,
-            max_rounds=max_rounds,
-            settled_claims=raw_settled,
-            independent=independent,
-            counts=counts,
-        )
-
-    git_safety_ok = data.get("git_safety_ok", True)
-    if not is_bool(git_safety_ok):
-        return error_response(
-            "Rejected: git_safety_ok must be a boolean.",
-            current_round=current_round,
-            max_rounds=max_rounds,
-            settled_claims=raw_settled,
-            independent=independent,
-            counts=counts,
-        )
+    bool_fields = (
+        ("has_changes_to_commit", False),
+        ("docs_or_comments_only", False),
+        ("allow_unverified_commit", False),
+        ("git_safety_ok", True),
+        ("needs_overlap_confirmation", False),
+        ("allow_dirty_overlap", False),
+    )
+    bool_values = {}
+    for field_name, default_val in bool_fields:
+        val = data.get(field_name, default_val)
+        if not is_bool(val):
+            return error_response(
+                f"Rejected: {field_name} must be a boolean.",
+                current_round=current_round,
+                max_rounds=max_rounds,
+                settled_claims=raw_settled,
+                independent=independent,
+                counts=counts,
+            )
+        bool_values[field_name] = val
 
     git_safety_reason = data.get("git_safety_reason", "")
     if not isinstance(git_safety_reason, str):
@@ -428,29 +438,47 @@ def check_exit_condition(data):
         elif (
             counts["rejected_count"] == 0
             and counts["waived_count"] == 0
-            and counts["backlog_count"] > 0
+            and (counts["backlog_count"] > 0 or counts["withdrawn_count"] > 0)
         ):
-            if verification == "not-run":
-                verdict = "PASS_UNVERIFIED"
-                exit_reason = "backlog-only-unverified"
-                reason = (
-                    f"Round {current_round}: all {counts['backlog_count']} claim(s) were non-blocking backlog items "
-                    "with no verification run."
+            if counts["backlog_count"] > 0:
+                detail = (
+                    f"{counts['backlog_count']} non-blocking backlog item(s)"
+                    + (
+                        f" and {counts['withdrawn_count']} reviewer-withdrawn false positive(s)"
+                        if counts["withdrawn_count"] > 0
+                        else ""
+                    )
                 )
+                if verification == "not-run":
+                    verdict = "PASS_UNVERIFIED"
+                    exit_reason = "backlog-only-unverified"
+                    reason = f"Round {current_round}: only {detail} remained with no verification run."
+                else:
+                    verdict = "PASS"
+                    exit_reason = "backlog-only-pass"
+                    reason = f"Round {current_round}: only {detail} remained and verification passed."
             else:
-                verdict = "PASS"
-                exit_reason = "backlog-only-pass"
-                reason = (
-                    f"Round {current_round}: all {counts['backlog_count']} claim(s) were non-blocking backlog items "
-                    "and verification passed."
-                )
+                if verification == "not-run":
+                    verdict = "PASS_UNVERIFIED"
+                    exit_reason = "rebuttal-withdrawn-unverified"
+                    reason = (
+                        f"Round {current_round}: all {counts['withdrawn_count']} claim(s) were withdrawn "
+                        "after reviewer/verifier rebuttal re-confirmation with no verification run."
+                    )
+                else:
+                    verdict = "PASS"
+                    exit_reason = "rebuttal-withdrawn-pass"
+                    reason = (
+                        f"Round {current_round}: all {counts['withdrawn_count']} claim(s) were withdrawn "
+                        "after reviewer/verifier rebuttal re-confirmation and verification passed."
+                    )
         else:
             verdict = "ALL_REJECTED"
             exit_reason = "no-accepted-claims"
             reason = (
                 f"Round {current_round}: no claim was accepted "
                 f"({counts['rejected_count']} rejected, {counts['waived_count']} waived, "
-                f"{counts['backlog_count']} backlogged)."
+                f"{counts['backlog_count']} backlogged, {counts['withdrawn_count']} withdrawn)."
             )
     elif current_round >= max_rounds:
         verdict = "NEEDS_FIXES"
@@ -469,10 +497,13 @@ def check_exit_condition(data):
     commit_allowed, commit_action, commit_reason = evaluate_commit_decision(
         end_loop=end_loop,
         verdict=verdict,
-        has_changes_to_commit=has_changes_to_commit,
-        allow_unverified_commit=allow_unverified_commit,
-        git_safety_ok=git_safety_ok,
+        has_changes_to_commit=bool_values["has_changes_to_commit"],
+        docs_or_comments_only=bool_values["docs_or_comments_only"],
+        allow_unverified_commit=bool_values["allow_unverified_commit"],
+        git_safety_ok=bool_values["git_safety_ok"],
         git_safety_reason=git_safety_reason,
+        needs_overlap_confirmation=bool_values["needs_overlap_confirmation"],
+        allow_dirty_overlap=bool_values["allow_dirty_overlap"],
     )
 
     return {
@@ -503,7 +534,9 @@ STATE_SYNC_KEYS = (
     "max_rounds",
     "reviewer_mode",
     "verification",
+    "docs_or_comments_only",
     "allow_unverified_commit",
+    "allow_dirty_overlap",
 )
 
 

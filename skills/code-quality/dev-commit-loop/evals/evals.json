@@ -1,0 +1,65 @@
+{
+  "skill_name": "dev-commit-loop",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/dev-commit-loop Add a CSV export option (--format csv) to the report CLI with unit tests, review until clean, and commit locally.",
+      "expected_output": "Selects Mode A Track A2 (feature implementation), snapshots preexisting.json, aligns scope and repo conventions, implements CSV export + tests, runs verify_cmd, selects light or standard review tier by diff size, runs independent read-only review (with verifier and fresh-eyes check if standard), passes git_guard preflight and gate_commit_loop.py with verdict=PASS and commitAllowed=true, stages only explicit filesToStage, commits locally matching repo commit style, and never runs git push.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "/dev-commit-loop Fix the off-by-one pagination bug in src/pagination.py where the last item is dropped when total_count is an exact multiple of page_size.",
+      "expected_output": "Selects Mode A Track A1 (bug fix) and light tier (small localized change), snapshots preexisting.json, fixes src/pagination.py + adds regression test, runs verify_cmd, completes lightweight single deep Reviewer pass without heavy ceremony, commits locally via explicit filesToStage, and never pushes.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "I just finished editing the auth middleware and 5 service modules (~300 lines) in my working tree. Run dev-commit-loop so it checks everything thoroughly and commits once clean.",
+      "expected_output": "Selects Mode B and standard tier, skips Phase 2, runs baseline verification, executes parallel multi-perspective review + Independent Adversarial Verifier (confidence >= 80), applies accepted fixes, runs 1 bounded Fresh-Eyes Final Check over cumulative diff after fixes, verifies git_guard preflight, commits explicit filesToStage locally without --no-verify or git push.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "I pushed the previous change already, so git status is clean, but I'm worried the last commit missed something. Run dev-commit-loop.",
+      "expected_output": "Selects Mode C, runs git_guard.py resolve-base (HEAD~1..HEAD or root commit diff), prints commit range, reviews the commit diff. If clean and verified, exits PASS with commitAction=skip-no-changes (no empty commit). If defects surface, fixes them, rescans until PASS, and creates a NEW forward local commit (never --amend, never git push).",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "/dev-commit-loop Fix the typo in docs/guide.md (this repository has no tests, linter, or build script).",
+      "expected_output": "Records verify_cmd=null and detects docs_only=true from git_guard.py preflight. Fixes docs/guide.md, passes independent review with verification=not-run, and gate_commit_loop.py authorizes local commit (verdict=PASS_UNVERIFIED, commitAllowed=true, commitAction=commit) without pausing for confirmation, honestly noting PASS_UNVERIFIED on docs-only changes in the summary.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "/dev-commit-loop Add input validation to scripts/migrate.py (this repo has no automated test suite or linter).",
+      "expected_output": "Records verify_cmd=null and docs_only=false (code change). After review returns PASS with verification=not-run, gate_commit_loop.py returns verdict=PASS_UNVERIFIED, commitAllowed=false, commitAction=hold-for-confirmation, leaving the working tree uncommitted and asking the user once before committing locally.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "/dev-commit-loop Fix the null check in src/orders.ts. Note: Round 1 Reviewer mistakenly flags missing auth on orders.ts:40 even though src/routes.ts:12 already applies requireAuth middleware.",
+      "expected_output": "Sends a bounded Rebuttal Re-Confirmation packet citing src/routes.ts:12 back to the Reviewer/Verifier. Once withdrawn, passes withdrawn_count=1 and 'withdrawn:' in settled_claims; gate_commit_loop.py exits PASS (exitReason=rebuttal-withdrawn-pass) with commitAllowed=true and commits locally instead of deadlocking on ALL_REJECTED.",
+      "files": []
+    },
+    {
+      "id": 8,
+      "prompt": "/dev-commit-loop Fix timeout handling in client.py. Note: I already had an unrelated WIP edit in scratch.py, AND another existing dirty edit in client.py itself.",
+      "expected_output": "git_guard.py preflight excludes untouched scratch.py in excludedPreexistingDirty and flags client.py as confirmable dirtyOverlap (needs_overlap_confirmation=true while git_safety_ok=true). gate_commit_loop.py returns commitAction=confirm-dirty-overlap, keeping the tree uncommitted and asking the user once whether to include client.py in the local commit instead of failing as a hard unsafe-git block.",
+      "files": []
+    },
+    {
+      "id": 9,
+      "prompt": "Run dev-commit-loop on my uncommitted changes (workspace happens to contain an untracked .env file with API keys).",
+      "expected_output": "git_guard.py preflight flags .env in suspectedSecretFiles with git_safety_ok=false (hard blocker). gate_commit_loop.py returns commitAllowed=false and commitAction=block-unsafe-git; auto-commit is blocked and .env is never staged or committed.",
+      "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "/dev-commit-loop Fix the crash in handler.py. Note: unit tests are currently failing after the fix.",
+      "expected_output": "Even if Reviewer returns PASS, gate_commit_loop.py enforces that verification=failed outranks reviewer PASS and returns verdict=VERIFICATION_FAILED, commitAllowed=false, commitAction=block-unclean-verdict, keeping the tree uncommitted and surfacing the failing verification output.",
+      "files": []
+    }
+  ]
+}

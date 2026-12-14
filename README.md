@@ -60,9 +60,9 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 
 | Skill | 目录 | 说明 |
 |---|---|---|
-| Review Loop | `skills/code-quality/review-loop/` | 面向未提交工作区变更的独立多轮 Review-Fix 收敛闭环：基于 Claim Ledger 裁决、严重度预算与确定性 Gate 脚本退出，不触碰 git 提交/worktree |
-| Fix and Commit Loop | `skills/code-quality/fix-and-commit-loop/` | 端到端「提问题→分析修复→多轮独立复扫→门禁保护本地 `git commit`」闭环：自动路由问题起步、未提交复扫与已提交/已推送后的干净树复查，仅 `PASS` 且 Git 预检通过时精准暂存提交，永不自动 `push` 或 `--amend` |
-| Product Bug Audit | `skills/code-quality/product-bug-audit/` | 严格只读反查产品源码（可选只读运行态走查），按产品形态路由 8 个缺陷透镜并经独立反证去伪，产出支持冷扫与增量去重的结构化缺陷清单 |
+| Review Loop | `skills/code-quality/review-loop/` | 面向未提交工作区变更的独立多轮 Review-Fix 收敛闭环：按改动规模轻重分级（小改轻量单审 / 大改多视角并行 + 独立反证置信度 ≥80 + 终轮新鲜视角复核），支持 `file:line` 反证撤回与确定性 Gate 退出，不触碰 git 提交/worktree |
+| Dev Commit Loop | `skills/code-quality/dev-commit-loop/` | 端到端「功能实现或 Bug 修复→弹性多轮独立复扫→门禁保护本地 `git commit`」闭环：自动路由任务/修复起步、未提交复扫与已提交/已推送后的干净树复查，保留核心红线（永不 `push`/`--amend`/提交密钥）并对小改减负、文档类无测可直提、脏文件重叠单次确认 |
+| Product Bug Audit | `skills/code-quality/product-bug-audit/` | 严格只读启发式产品代码与结构缺陷反查：先盘点全量入口/模块覆盖分母并推导项目专属不变量，再以 6 个正交三段式启发方向（+ 开放 `domain-specific` 标签）分批扫查并经独立对抗式反证去伪，产出冷扫/增量去重结构化缺陷清单 |
 
 ### 3. `skills/skill-tools/` — Skill 研发与评测套件
 
@@ -111,23 +111,24 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 ### `code-quality`
 
 #### `review-loop`
-基于 Claim Ledger 的多轮独立评审修复循环：只读 Reviewer 盲审并给出带证据 Claim，主代理按严重度预算裁决（`accepted` / `rejected` / `waived` / `backlog`）并自行修改，每轮运行项目验证命令并由确定性 Gate 脚本决定退出（`PASS` / `PASS_UNVERIFIED` / `VERIFICATION_FAILED` / `ALL_REJECTED` / `NEEDS_FIXES`），状态全部保存在临时目录中，不污染工作区。
+面向未提交工作区变更的独立多轮评审修复闭环：按改动规模自动选择 `light`（单深度审稿人）或 `standard`（并行多视角审稿 + 独立对抗式 `≥80` 置信度验证器 + 多轮修复后单次新鲜视角终审），强制核对项目规范、1-hop 调用方与历史提交意图；支持主代理拿 `file:line` 反证发回 Reviewer/Verifier 复核撤回（`withdrawn_count`）而不误陷 `ALL_REJECTED`，由确定性 Gate 脚本输出最终结论，状态全部外置 `/tmp` 且绝不碰 git 提交或 worktree。
 
 ```text
 /review-loop
 review loop 我这堆未提交的改动，拒绝意见要带证据
 ```
 
-#### `fix-and-commit-loop`
-免附带条件的端到端修复、多轮独立复扫与本地提交闭环：自动识别三种入口——① 带问题启动（先分析并最小修复，再针对原问题多轮独立复扫直到收敛）；② 工作区有未提交改动时直接复扫收敛；③ 上一轮已提交/推送导致工作区干净时自动定位最近提交范围（`HEAD~1..HEAD` 或指定基线）复查，发现漏网问题则修复并新增前向提交。内置只读 `git_guard.py` 隔离无关未提交 WIP 文件、拦截敏感文件与异常 Git 状态，仅当确定性门禁返回 `PASS` 且校验通过时才精准暂存并执行本地 `git commit`（`PASS_UNVERIFIED` 暂停确认，永不自动 `git push` 或 `--amend`）。
+#### `dev-commit-loop`
+免附带条件的端到端实现/修复、弹性多轮独立复查与本地提交闭环：自动路由三种入口——① 带任意功能任务或 Bug 起步（按功能实现或缺陷修复双轨落地，再独立复扫直到收敛）；② 工作区有未提交改动时直接复扫收敛；③ 上一轮已提交/推送导致工作区干净时自动定位最近提交范围（`HEAD~1..HEAD` 或指定基线）复查并仅在发现真实缺陷时新增前向提交。内置只读 `git_guard.py` 死守核心红线（永不 `git push` / `--amend` / `--no-verify` / `git add -A` / 提交密钥 / 异常 Git 状态），同时按规模轻重分级减负：纯文档/注释类无测试命令审过即可提交，代码类无测试仍暂停确认，预存脏文件重叠则单次提示确认而非硬阻断。
 
 ```text
-/fix-and-commit-loop 订单取消接口在已退款状态还会重复扣减库存
-/fix-and-commit-loop
+/dev-commit-loop 给报表 CLI 加上 --format csv 导出并补齐单测，审完直接本地提交
+/dev-commit-loop 订单取消接口在已退款状态还会重复扣减库存
+/dev-commit-loop
 ```
 
 #### `product-bug-audit`
-严格只读的产品代码与设计缺陷主动反查：支持零前提全量体检与基于已知 Bug 的增量去重扫描，覆盖用户闭环断点、状态流转与并发竞争、数据归属与级联、鉴权与信任边界、外部边界韧性与冷启动等 8 个透镜，并内置独立反证去伪与严重度校准。
+严格只读的启发式产品代码与结构缺陷主动反查（支持冷扫与基于已知 Bug/覆盖清单的增量去重）：先建立目标仓库全量入口与模块覆盖分母，并现场推导 3–5 条仓库专属核心不变量（Repo-Native Invariants）；随后以「核心拷问 + 代码追查手法 + 非穷举跨领域启发」三段式探针分批扫查 6 个正交方向（同时开放 `domain-specific:<slug>` 承接领域特有问题），最后经独立对抗式反证与置信度/严控 `Needs Verification` 门槛校准输出，零外部 Skill 耦合。
 
 ```text
 /product-bug-audit 帮我全面反查一下当前系统有没有产品功能 bug 或设计缺陷
