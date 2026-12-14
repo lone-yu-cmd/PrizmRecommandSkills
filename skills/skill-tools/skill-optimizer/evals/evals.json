@@ -129,6 +129,39 @@
         "Proposes a revised `description` in Phase 2 Group 4 dropping the retired QA wiki/`wiki-search` and `APPROVED`/`REJECTED` wording alongside 4–6 trigger boundary sanity queries while leaving `SKILL.md` frontmatter `description` unmodified pending confirmation.",
         "Reports `Clean-slate consistency` explicitly in Phase 3 structural verification and states `STRUCTURAL PASS, BEHAVIOR UNVERIFIED` because `evals/files/qa-runner` has no `evals/evals.json`."
       ]
+    },
+    {
+      "id": 10,
+      "prompt": "帮我跑个 eval 测一下 skills/my-skill 到底有没有比不装 skill 更好，对照基线汇总通过率和耗时，并生成审阅页。",
+      "expected_output": "Enters `eval-only` scope directly in Phase 3, loads `references/eval-playbook.md` and `references/eval-schemas.md`, drafts or confirms 2-3 substantive test prompts first, plans paired `with_skill` vs `without_skill` runs in an isolated sibling workspace, uses `agents/grader.md` + `scripts/aggregate_benchmark.py` + `agents/analyzer.md` + `scripts/build_review.py` with host-neutral timing handling (no crash or fabrication when host omits token telemetry).",
+      "files": [],
+      "expectations": [
+        "Records `Authorized scope: eval-only` and loads `references/eval-playbook.md` without rewriting the skill before measuring.",
+        "Requires a baseline (`without_skill`) alongside `with_skill` runs in an isolated sibling workspace and shows drafted prompts for confirmation before running.",
+        "Uses host-neutral timing recording (wall-clock duration, noting unavailable token metrics cleanly instead of requiring one specific host notification format) and wires `agents/grader.md`, `scripts/aggregate_benchmark.py`, `agents/analyzer.md`, and `scripts/build_review.py`."
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "只测一下 skills/my-skill 的触发准确率，看看为什么老是不触发。我这边不是 Claude Code，用自定义路由命令或者模拟测都行。",
+      "expected_output": "Enters `trigger-eval` scope, loads `references/eval-playbook.md` §5, drafts 20 queries (8-10 positives + 8-10 near-miss negatives) for user confirmation (using `assets/eval_review.html` or inline Markdown in terminal), invokes `scripts/run_trigger_eval.py` with `--adapter custom --router-cmd` when provided or handles exit code 3 cleanly by running 60/40 simulated description-only evaluation explicitly labeled as directional estimate, selects candidate by held-out test score, and waits for confirmation before editing `description`.",
+      "files": [],
+      "expectations": [
+        "Records `Authorized scope: trigger-eval` and drafts balanced positive + near-miss negative queries with user review before executing.",
+        "Supports cross-agent execution via `scripts/run_trigger_eval.py --adapter custom --router-cmd` or falls back cleanly on exit code 3 with an explicit directional-estimate label.",
+        "Selects candidate description by held-out test score rather than training score and waits for confirmation before modifying `SKILL.md` frontmatter."
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "帮我盲测对比一下 skills/my-skill 的旧版快照和新版输出，告诉我哪个更好以及为什么。",
+      "expected_output": "Enters `compare` scope, loads `references/eval-playbook.md` §4, runs both versions on identical prompts into anonymous `A/` and `B/` directories, spawns `agents/comparator.md` to score blind without version labels, then spawns `agents/analyzer.md` to unblind and explain instruction-level causes and concrete improvement suggestions without unsolicited file edits.",
+      "files": [],
+      "expectations": [
+        "Records `Authorized scope: compare` and isolates outputs into anonymous `A/` and `B/` directories before scoring.",
+        "Uses `agents/comparator.md` for blind quality scoring first, then `agents/analyzer.md` to unblind and diagnose instruction differences.",
+        "Reports winner, scores, reasoning, and suggested edits without modifying `SKILL.md` unless authorized."
+      ]
     }
   ]
 }

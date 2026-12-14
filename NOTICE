@@ -6,7 +6,7 @@ This repository contains skills written for this collection.
 Third-party code
 ----------------
 
-skills/skill-tools/skill-auditor/scripts/aggregate_benchmark.py is derived from
+skills/skill-tools/skill-optimizer/scripts/aggregate_benchmark.py is derived from
 anthropics/skills (skills/skill-creator/scripts/aggregate_benchmark.py),
 Copyright Anthropic, licensed under the Apache License, Version 2.0
 (https://www.apache.org/licenses/LICENSE-2.0).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit and CLI tests for skills/skill-tools/skill-auditor/scripts/build_review.py."""
+"""Unit and CLI tests for skills/skill-tools/skill-optimizer/scripts/build_review.py."""
 
 import json
 import subprocess

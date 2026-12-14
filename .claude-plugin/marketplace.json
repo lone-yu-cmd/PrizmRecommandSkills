@@ -11,7 +11,7 @@
     {
       "name": "prompt-tools",
       "displayName": "Prompt Tools",
-      "description": "需求澄清、边界契约预检与提示词诊断改写 skills。",
+      "description": "动手前意图挖掘与 1-hop 关联范围界定、显式提示词改写与确认执行 skills。",
       "category": "productivity",
       "source": "./",
       "strict": false,
@@ -36,14 +36,13 @@
     {
       "name": "skill-tools",
       "displayName": "Skill Tools",
-      "description": "AI Agent Skill 静态质量审计、重构扩充优化与行为级 Eval/基准评测套件。",
+      "description": "AI Agent Skill 静态规范/通用性审计、重构扩充优化与跨宿主行为评测闭环套件。",
       "category": "development",
       "source": "./",
       "strict": false,
       "skills": [
         "./skills/skill-tools/skill-reviewer",
-        "./skills/skill-tools/skill-optimizer",
-        "./skills/skill-tools/skill-auditor"
+        "./skills/skill-tools/skill-optimizer"
       ]
     },
     {

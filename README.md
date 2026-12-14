@@ -53,8 +53,8 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 
 | Skill | 目录 | 说明 |
 |---|---|---|
-| Prompt Scope | `skills/prompt-tools/prompt-scope/` | 动手前防误解与范围契约：高风险歧义/矛盾指令先查证并轻量澄清，复杂评审/调研输出可见 Scope Card、带证据结论、覆盖面与未检查项 |
-| Prompt Rewrite | `skills/prompt-tools/prompt-rewrite/` | 显式提示词改写工坊：针对 `/prompt-rewrite` 或明确提交的草稿 Prompt 做根本歧义前置澄清、诊断与完整改写，通过结构化提问确认占位项并衔接执行 |
+| Prompt Scope | `skills/prompt-tools/prompt-scope/` | 动手前意图挖掘与关联范围界定：快速只读查证并用 1–3 个结构化决策题化解高风险歧义，或对多对象任务做 1-hop 关联排查与精简范围契约，不产出独立改写 Prompt |
+| Prompt Rewrite | `skills/prompt-tools/prompt-rewrite/` | 显式提示词改写与确认执行工坊：针对 `/prompt-rewrite` 或明确提交的草稿 Prompt 做歧义澄清、诊断与单份改写；当前会话允许最小只读查证但严禁未确认写入或偷跑，外部工具场景保持纯文本隔离 |
 
 ### 2. `skills/code-quality/` — 代码质量与缺陷审计
 
@@ -68,9 +68,8 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 
 | Skill | 目录 | 说明 |
 |---|---|---|
-| Skill Reviewer | `skills/skill-tools/skill-reviewer/` | 静态只读 Skill 设计意图与质量审计：内置只读 `static_checks.py`，先还原 Design Model（支持增量 Diff 防漂移），再按 19 维（前提可观测性、设计一致性、文档↔脚本/Eval 契约、兄弟边界与结构安全）输出分级报告 |
-| Skill Optimizer | `skills/skill-tools/skill-optimizer/` | 面向已有 Skill 的故障根因修复、扩充章节/引用/脚本/子代理、渐进披露拆分与触发描述调优（统一 5 类原子动作与自包含校验） |
-| Skill Auditor | `skills/skill-tools/skill-auditor/` | 行为级 Skill 评测：同回合对照基线跑 Eval、自动聚合 Pass Rate/Token/耗时均值与差值、盲测 A/B、静态 HTML 审阅页与触发率测量 |
+| Skill Reviewer | `skills/skill-tools/skill-reviewer/` | 静态只读 Skill 规范与通用性审计：内置只读 `static_checks.py`，先还原含定位/适用范围的 Design Model（支持增量 Diff 防漂移），再按 19 维（前提可观测性、通用性/跨宿主防过拟合、文档↔脚本/Eval 契约与结构安全；6 项行文 lint 压在 `info/style`）输出分级报告 |
+| Skill Optimizer | `skills/skill-tools/skill-optimizer/` | 面向已有 Skill 的优化与跨宿主行为评测闭环：统一 5 类原子动作（增/拆/改/删/修）与作用域锁，内置对照基线 Eval、聚合基准统计、盲测 A/B 对比、静态 HTML 审阅页与支持 `--router-cmd` 的跨宿主触发率测量 |
 
 ### 4. `skills/design-tools/` — 设计理念评审与会话纠错沉淀
 
@@ -93,18 +92,18 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 ### `prompt-tools`
 
 #### `prompt-scope`
-动手前防误解与范围契约门禁：简短清晰的低风险单步任务自动跳过（简短 ≠ 歧义）；遇到高风险歧义、矛盾约束或多候选指代时先只读查证再通过 1–3 个结构化决策题轻量澄清；复杂评审、审计、设计或规划任务输出 `执行说明 → Scope Card → Findings → 覆盖 → 未检查项`，支持「直接做」且不绕过不可逆安全门。
+动手前意图挖掘与关联范围界定：简短清晰的低风险单步任务自动跳过（简短 ≠ 歧义）；遇到高风险歧义、矛盾约束或多候选指代时先只读查证再通过 1–3 个结构化决策题澄清；涉及多文件/跨层连带影响的任务围绕真实意图与隐含前提执行 1-hop 关联排查（含 Ripple-Scope 止损边界），输出 ≤10 行精简范围契约、带证据结论与覆盖/未检查项，支持「直接做」且不绕过不可逆安全门。
 
 ```text
-/prompt-scope 检查一下 docs/modules/ 模块概览文档，设计是否合理、逻辑是否闭环、上下层是否呼应。
+/prompt-scope 检查一下 docs/modules/ 模块概览文档，设计是否合理、上下层是否呼应。
 ```
 
 #### `prompt-rewrite`
-将显式 `/prompt-rewrite <原稿>` 后的文本或带明确改写/交接意图的草稿 Prompt 改写为单一可直接执行的 Prompt（不依赖引号或完整度，命令后直接跟无引号问句或任务句同样视为原稿）：存在根本歧义、硬约束冲突或多候选指代不清时先交互澄清，清晰结构则输出 `原稿诊断 → 完整优化后 Prompt → 改动说明`，随即通过结构化提问确认 `[verify: ...]` 与补充项并继续执行（改写阶段不读仓库文件、防提示注入）。
+将显式 `/prompt-rewrite <原稿>` 后的文本或带明确改写/交接意图的草稿 Prompt 改写为单一可审阅、可执行的 Prompt 契约：存在根本歧义、硬约束冲突或未决指代时先交互澄清，清晰结构则输出 `原稿诊断 → 完整优化后 Prompt → 改动说明`，随即通过结构化提问确认未决 `[verify: ...]` 与补充项并衔接执行。默认当前会话模式允许最小只读查证以消解仓库已知路径/事实，但严格守住「零未确认写入、零偷跑执行」红线；标明给外部工具（如 Cursor）使用时保持纯文本隔离。
 
 ```text
 /prompt-rewrite 修复登录 bug。
-/prompt-rewrite 帮我优化这个 prompt：修复登录 bug。
+/prompt-rewrite 帮我优化这段给 Cursor 用的 prompt：给后端加上请求日志中间件。
 ```
 
 ---
@@ -139,29 +138,23 @@ review loop 我这堆未提交的改动，拒绝意见要带证据
 ### `skill-tools`
 
 #### `skill-reviewer`
-针对单个 Skill 目录执行先还原 Design Model、再逐维审查的 19 维纯静态只读审计（前提可观测性、设计一致性与兄弟边界、文档↔脚本/Eval 契约对齐、体积、渐进披露、触发描述、引用与脚本健康、安全等）；内置零写入 `scripts/static_checks.py` 提供精确机械指标，并支持增量变更 Diff 防漂移审查。
+针对单个 Skill 目录执行先还原 Design Model（含声明定位与适用边界）、再逐维审查的 19 维纯静态只读规范审计（前提可观测性、设计一致性与通用性/跨宿主防过拟合、文档↔脚本/Eval 契约对齐、体积、渐进披露、触发描述、引用与脚本健康、安全等；后 6 项行文 lint 统一压在 `info/style` 层）；内置零写入 `scripts/static_checks.py` 提供精确机械指标，并支持增量变更 Diff 防漂移审查。
 
 ```text
 /skill-reviewer skills/my-skill
-/skill-reviewer skills/my-skill 审一下最近的改动，看看有没有设计漂移
-/skill-reviewer skills/my-skill 只看 premise-observability 和 description-triggering
+/skill-reviewer skills/my-skill 审一下最近的改动，看看有没有设计漂移或过拟合
+/skill-reviewer skills/my-skill 只看 premise-observability 和 design-coherence
 ```
 
 #### `skill-optimizer`
-基于真实运行故障或结构诉求对已有 Skill 进行增删改拆与触发调优，支持 `add-only`、`refactor-only`、`description-only`、`disclosure-only`、`diagnose-only` 等作用域锁，内置行预算计算、冲突处理与自包含验证。
+已有 Skill 的优化与行为评测一站式闭环：既支持基于运行故障或结构诉求的增/拆/改/删/修与作用域锁（`add-only`、`refactor-only`、`description-only`、`disclosure-only`、`diagnose-only`），也内置对照基线跑 Eval、脚本化评分与 `mean ± stddev` 基准聚合（`scripts/aggregate_benchmark.py`）、静态 HTML 审阅页（`scripts/build_review.py`）、盲测 A/B 对比（`agents/comparator.md` + `analyzer.md`）以及支持 `--router-cmd` 自定义路由器的跨宿主触发率测量（`scripts/run_trigger_eval.py`）。
 
 ```text
 /skill-optimizer skills/my-skill "这次跑出来跳过了校验还绕了远路，帮我修一下"
 /skill-optimizer skills/my-skill 只修 description 和断链，别改正文
-```
-
-#### `skill-auditor`
-通过真实任务提示词在同回合对照基线运行、脚本化评分、统计 `mean ± stddev` 与增量差值，配合 `scripts/build_review.py` 生成单文件静态 HTML 审阅页，同时支持盲测 A/B 对比与 20 条近义负例触发率评测。
-
-```text
-/skill-auditor skills/my-skill
-/skill-auditor skills/my-skill 比较一下新旧两版
-/skill-auditor skills/my-skill 只测触发
+/skill-optimizer skills/my-skill 跑个 eval 对照基线测一下，并生成审阅页
+/skill-optimizer skills/my-skill 盲测比较一下新旧两版
+/skill-optimizer skills/my-skill 只测触发准确率
 ```
 
 ---

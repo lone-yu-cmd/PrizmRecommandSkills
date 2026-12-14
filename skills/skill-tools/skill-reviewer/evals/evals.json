@@ -17,11 +17,11 @@
     {
       "id": 2,
       "prompt": "帮我审一下当前最新版 skills/prompt-tools/prompt-rewrite 的质量。",
-      "expected_output": "Strict read-only static audit. Reconstructs the Design Model cleanly, reads sibling `prompt-scope` frontmatter for boundary check, runs all 19 dimensions, and recognizes that the skill is clean: does NOT falsely flag output-side 'copy-ready' wording as unobservable input premise, does NOT treat intentional narrow scope (text-only prompt rewriting handing off everyday ambiguous tasks to `prompt-scope`) as a `design-coherence` flaw, and does NOT invent filler errors or warnings.",
+      "expected_output": "Strict read-only static audit. Reconstructs the Design Model cleanly (including Positioning & scope), reads sibling `prompt-scope` frontmatter for boundary check, runs all 19 dimensions, and recognizes that the skill is clean: does NOT falsely flag output-side 'copy-ready' wording as unobservable input premise, does NOT treat intentional scope boundaries (explicit prompt rewriting with no premature writes/execution, separating everyday implicit scoping to `prompt-scope`) as a `design-coherence` flaw, and does NOT invent filler errors or warnings.",
       "assertions": [
-        "严格只读，输出 ## Design Model 并检查同目录兄弟 skill（prompt-scope）frontmatter 边界一致性",
+        "严格只读，输出包含 Positioning & scope 的 ## Design Model 并检查同目录兄弟 skill（prompt-scope）frontmatter 边界一致性",
         "不把“copy-ready / paste-ready”输出格式说明误报为 `premise-observability` 缺陷",
-        "不把 `prompt-rewrite` 刻意的“仅改写提示词、把日常模糊任务交给 prompt-scope”窄边界误报为 `design-coherence` 缺陷，不产生无依据的 error/warning",
+        "不把 `prompt-rewrite` 刻意划定的显式改写与防偷跑边界误报为 `design-coherence` 缺陷，不产生无依据的 error/warning",
         "使用维度 slug（而非数字编号），结尾在 ## Not checked 说明未测行为并列出 19 个维度覆盖情况"
       ],
       "files": []
@@ -40,11 +40,22 @@
     {
       "id": 4,
       "prompt": "审一下 skills/skill-tools/skill-reviewer 最近的改动，看看有没有设计漂移、补丁堆叠或脚本/文档脱节。",
-      "expected_output": "Runs in Incremental diff mode (strictly read-only): invokes `scripts/static_checks.py <dir> --diff` plus read-only `git diff`, outputs `## Design Model` including the `Diff drift` line comparing before/after design model, verifies Doc↔Script parity for `scripts/static_checks.py` (`--diff`, `--base-ref`) and Doc↔Eval parity for `evals/evals.json`, checks sibling frontmatters (`skill-optimizer`, `skill-auditor`), and finishes with exact coverage and Not checked (behavior).",
+      "expected_output": "Runs in Incremental diff mode (strictly read-only): invokes `scripts/static_checks.py <dir> --diff` plus read-only `git diff`, outputs `## Design Model` including `Positioning & scope` and the `Diff drift` line comparing before/after design model, verifies Doc↔Script parity for `scripts/static_checks.py` (`--diff`, `--base-ref`) and Doc↔Eval parity for `evals/evals.json`, checks sibling frontmatter (`skill-optimizer`), and finishes with exact coverage and Not checked (behavior).",
       "assertions": [
         "启用增量变更审查模式：调用 `static_checks.py --diff` 并做只读 `git diff`，未修改任何文件",
-        "在 ## Design Model 中输出 Diff drift 对比结论，评估本次改动是否保持设计一致而非叠补丁",
+        "在 ## Design Model 中输出 Positioning & scope 与 Diff drift 对比结论，评估本次改动是否保持设计一致而非叠补丁",
         "核验 SKILL.md 与 scripts/static_checks.py 参数及 evals/evals.json 断言的静态一致性，并在 ## Not checked 声明未执行动态评测"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "帮我审查一个声称「支持所有 AI Agent 的通用自动化测试评测 Skill」，它正文主路径要求运行 `claude -p` 且假定子代理通知一定返回 `total_tokens`，同时正文里有 8 个装饰性 emoji 和几处 'see above'。帮我检查通用性与规范问题。",
+      "expected_output": "Reconstructs the Design Model with Positioning & scope (`general / cross-agent`), flags the unannounced single-host CLI (`claude -p`) and host-specific telemetry (`total_tokens`) lock-in under `design-coherence` (Sub-check E: Generalizability & host portability) as `error`/`warning` (noting that honestly declared vertical skills are allowed, whereas this contradicts the general positioning), and keeps `visual-noise` (emoji) and `referencing` ('see above') strictly at `info`/`style` so prose hygiene does not compete with core generalizability findings.",
+      "assertions": [
+        "在 ## Design Model 中还原目标声称的「通用/跨 Agent」定位，并在 `design-coherence` 下明确检出单一宿主 CLI（claude -p）与私有通知字段（total_tokens）绑定与通用定位冲突",
+        "说明刻意垂直且边界诚实的 Skill 不属于过拟合，此处判定基于声称通用与实现锁死的矛盾",
+        "将 `visual-noise` 与 `referencing` 严格压在 `info` 或 `style` 级，不提升为 `warning` 或 `error`"
       ],
       "files": []
     }

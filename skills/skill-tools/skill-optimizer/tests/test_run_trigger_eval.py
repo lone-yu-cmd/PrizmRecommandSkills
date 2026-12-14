@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline unit and CLI tests for skills/skill-tools/skill-auditor/scripts/run_trigger_eval.py."""
+"""Offline unit and CLI tests for skills/skill-tools/skill-optimizer/scripts/run_trigger_eval.py."""
 
 import json
 import os
@@ -217,7 +217,7 @@ print(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "tool
                 description='Handles "quoted" & multiline: tasks',
                 timeout=10,
                 project_root=root,
-                claude_bin=str(stub),
+                router_bin=str(stub),
             )
             self.assertTrue(triggered)
             self.assertTrue(observed_files.is_file())
@@ -254,7 +254,7 @@ print(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "tool
                     str(eval_path),
                     "--skill-path",
                     str(skill_dir),
-                    "--claude-bin",
+                    "--router-bin",
                     "nonexistent_claude_cli_xyz",
                 ],
                 capture_output=True,
@@ -294,7 +294,7 @@ print(json.dumps(ev), flush=True)
                     str(skill_dir),
                     "--project-root",
                     str(root),
-                    "--claude-bin",
+                    "--router-bin",
                     str(stub),
                     "--runs",
                     "2",
@@ -311,6 +311,60 @@ print(json.dumps(ev), flush=True)
             self.assertEqual(report["method"], "claude-cli")
             self.assertEqual(report["train"]["summary"]["pass_rate"], 1.0)
             self.assertEqual(report["test"]["summary"]["pass_rate"], 1.0)
+
+            # Host-agnostic custom router adapter via --router-cmd
+            custom_router = root / "custom_router.py"
+            custom_router.write_text(
+                """#!/usr/bin/env python3
+import json, os
+
+query = os.environ["TRIGGER_QUERY"]
+assert os.environ["SKILL_NAME"] == "demo-skill"
+assert os.environ["SKILL_DESCRIPTION"]
+assert os.environ["SKILL_PATH"]
+print(json.dumps({"triggered": "trigger" in query}))
+""",
+                encoding="utf-8",
+            )
+            os.chmod(custom_router, 0o755)
+            custom_out = root / "out" / "custom-trigger-report.json"
+
+            res_custom = subprocess.run(
+                [
+                    sys.executable,
+                    str(script),
+                    "--eval-set",
+                    str(eval_path),
+                    "--skill-path",
+                    str(skill_dir),
+                    "--project-root",
+                    str(root),
+                    "--router-cmd",
+                    f"{sys.executable} {custom_router}",
+                    "--runs",
+                    "2",
+                    "--workers",
+                    "1",
+                    "-o",
+                    str(custom_out),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_custom.returncode, 0, res_custom.stderr)
+            custom_report = json.loads(custom_out.read_text(encoding="utf-8"))
+            self.assertEqual(custom_report["method"], "custom-router-cmd")
+            self.assertEqual(custom_report["config"]["adapter"], "custom")
+            self.assertEqual(custom_report["train"]["summary"]["pass_rate"], 1.0)
+            self.assertEqual(custom_report["test"]["summary"]["pass_rate"], 1.0)
+
+    def test_parse_custom_router_output(self):
+        self.assertTrue(run_trigger_eval.parse_custom_router_output('{"triggered": true}\n'))
+        self.assertFalse(run_trigger_eval.parse_custom_router_output('{"triggered": false}'))
+        self.assertTrue(run_trigger_eval.parse_custom_router_output("log line\ntrue\n"))
+        self.assertFalse(run_trigger_eval.parse_custom_router_output("0\n"))
+        with self.assertRaises(ValueError):
+            run_trigger_eval.parse_custom_router_output("maybe")
 
 
 if __name__ == "__main__":

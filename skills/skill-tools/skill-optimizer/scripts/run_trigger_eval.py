@@ -1,19 +1,29 @@
 #!/usr/bin/env python3
-"""Run live router trigger evaluation for a skill description via claude CLI.
+"""Run live router trigger evaluation for a skill description.
 
-Tests whether a skill's description causes the router to load the skill for a set
-of positive and near-miss negative queries using a stratified train/test split.
-Uses Python standard library only and does not require ANTHROPIC_API_KEY.
+Tests whether a skill's description causes an agent router to load the skill for
+a set of positive and near-miss negative queries using a stratified train/test
+split. Uses Python standard library only.
+
+Supports two live adapters:
+- `custom` (`--router-cmd`): host-agnostic command receiving SKILL_NAME,
+  SKILL_DESCRIPTION, SKILL_PATH, TRIGGER_QUERY (and optional SKILL_ROUTER_MODEL)
+  in the environment and printing JSON `{"triggered": true|false}` (or `true`/`false`).
+- `claude` (`--router-bin`, default `claude`): built-in stream-json adapter when
+  Claude Code CLI is installed.
 
 Exit codes:
     0 — evaluation succeeded and JSON report emitted
     2 — invalid arguments, malformed eval set, or unreadable SKILL.md
-    3 — claude CLI unavailable (caller should fall back to simulated evaluation)
+    3 — no live router command available (caller should pass --router-cmd or fall
+        back to simulated description-only evaluation)
 
 Usage:
-    python run_trigger_eval.py --eval-set trigger-queries.json --skill-path <dir>
-                               [--description TEXT] [--holdout 0.4] [--runs 3]
-                               [--threshold 0.5] [--model MODEL] [-o out.json]
+    python3 -B run_trigger_eval.py --eval-set trigger-queries.json --skill-path <dir>
+                                   [--description TEXT] [--adapter auto|custom|claude]
+                                   [--router-cmd CMD] [--router-bin BIN]
+                                   [--holdout 0.4] [--runs 3] [--threshold 0.5]
+                                   [--model MODEL] [-o out.json]
 """
 
 from __future__ import annotations
@@ -24,6 +34,7 @@ import os
 import random
 import re
 import select
+import shlex
 import shutil
 import subprocess
 import sys
@@ -127,7 +138,6 @@ def parse_skill_frontmatter(skill_dir: Path) -> tuple[str, str]:
             i = j
             continue
 
-        # Support multi-line continuation for indented plain/quoted scalars
         parts = [rest]
         j = i + 1
         while j < len(fm_lines):
@@ -183,6 +193,69 @@ def find_project_root(start: Path | None = None) -> Path:
         if (parent / ".claude").is_dir():
             return parent
     return current
+
+
+def parse_custom_router_output(stdout: str) -> bool:
+    """Parse boolean trigger verdict from a custom router command's stdout."""
+    lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+    if not lines:
+        raise ValueError("Custom router command produced empty stdout")
+
+    for candidate in (stdout.strip(), lines[-1]):
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, bool):
+                return parsed
+            if isinstance(parsed, dict) and isinstance(parsed.get("triggered"), bool):
+                return parsed["triggered"]
+        except json.JSONDecodeError:
+            pass
+
+    tail = lines[-1].lower()
+    if tail in {"true", "1", "yes"}:
+        return True
+    if tail in {"false", "0", "no"}:
+        return False
+    raise ValueError(f"Unparseable custom router output: {lines[-1][:120]!r}")
+
+
+def run_custom_router_query(
+    query: str,
+    skill_name: str,
+    description: str,
+    timeout: int,
+    project_root: Path,
+    model: str | None = None,
+    router_cmd: str = "",
+    skill_path: Path | None = None,
+) -> bool:
+    """Run a host-agnostic custom router command without shell expansion."""
+    argv = shlex.split(router_cmd)
+    if not argv:
+        raise ValueError("Empty --router-cmd")
+
+    env = dict(os.environ)
+    env["SKILL_NAME"] = skill_name
+    env["SKILL_DESCRIPTION"] = description
+    env["TRIGGER_QUERY"] = query
+    if skill_path is not None:
+        env["SKILL_PATH"] = str(skill_path.resolve())
+    if model:
+        env["SKILL_ROUTER_MODEL"] = model
+
+    completed = subprocess.run(
+        argv,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        cwd=str(project_root),
+        env=env,
+    )
+    if completed.returncode != 0:
+        raise RuntimeError(
+            f"Custom router exited {completed.returncode}: {completed.stderr.strip()[:200]}"
+        )
+    return parse_custom_router_output(completed.stdout)
 
 
 def parse_stream_event(line: str, clean_name: str, state: dict) -> bool | None:
@@ -259,7 +332,7 @@ def run_single_query(
     timeout: int,
     project_root: Path,
     model: str | None = None,
-    claude_bin: str = "claude",
+    router_bin: str = "claude",
 ) -> bool:
     """Register a temporary command with `description` and test whether `query` triggers it."""
     unique_id = uuid.uuid4().hex[:8]
@@ -281,7 +354,7 @@ def run_single_query(
         )
 
         cmd = [
-            claude_bin,
+            router_bin,
             "-p", query,
             "--output-format", "stream-json",
             "--verbose",
@@ -353,7 +426,7 @@ def evaluate_queries(
     timeout: int = 30,
     project_root: Path | None = None,
     model: str | None = None,
-    claude_bin: str = "claude",
+    router_bin: str = "claude",
     runner: Callable[..., bool] | None = None,
 ) -> dict:
     """Evaluate a query list multiple times and compute pass-rate statistics."""
@@ -374,7 +447,7 @@ def evaluate_queries(
                     timeout,
                     root,
                     model,
-                    claude_bin,
+                    router_bin,
                 )
                 future_map[fut] = idx
 
@@ -415,20 +488,38 @@ def evaluate_queries(
     }
 
 
+def _command_available(executable: str) -> bool:
+    if shutil.which(executable) is not None:
+        return True
+    candidate = Path(executable)
+    return candidate.is_file() and os.access(candidate, os.X_OK)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Live router trigger evaluation via claude CLI")
+    parser = argparse.ArgumentParser(description="Cross-agent router trigger evaluation for skill descriptions")
     parser.add_argument("--eval-set", type=Path, required=True, help="Path to trigger queries JSON array")
     parser.add_argument("--skill-path", type=Path, required=True, help="Path to target skill directory")
     parser.add_argument("--description", default=None, help="Candidate description override")
+    parser.add_argument(
+        "--adapter",
+        choices=("auto", "custom", "claude"),
+        default="auto",
+        help="Router adapter: custom (--router-cmd), claude (--router-bin), or auto (default)",
+    )
+    parser.add_argument(
+        "--router-cmd",
+        default=None,
+        help="Host-agnostic command receiving SKILL_NAME/SKILL_DESCRIPTION/SKILL_PATH/TRIGGER_QUERY env vars",
+    )
+    parser.add_argument("--router-bin", default="claude", help="Router CLI executable for built-in claude adapter")
     parser.add_argument("--holdout", type=float, default=0.4, help="Held-out test fraction (default: 0.4)")
     parser.add_argument("--runs", type=int, default=3, help="Runs per query (default: 3)")
     parser.add_argument("--threshold", type=float, default=0.5, help="Trigger rate pass threshold (default: 0.5)")
     parser.add_argument("--workers", type=int, default=6, help="Concurrent worker count (default: 6)")
     parser.add_argument("--timeout", type=int, default=30, help="Per-query timeout in seconds (default: 30)")
     parser.add_argument("--seed", type=int, default=42, help="Random seed for stratified split (default: 42)")
-    parser.add_argument("--model", default=None, help="Optional model ID passed to claude CLI")
-    parser.add_argument("--project-root", type=Path, default=None, help="Project root containing .claude/")
-    parser.add_argument("--claude-bin", default="claude", help="claude CLI executable name or path")
+    parser.add_argument("--model", default=None, help="Optional model ID passed to the router adapter")
+    parser.add_argument("--project-root", type=Path, default=None, help="Working directory / project root for router")
     parser.add_argument("--output", "-o", type=Path, default=None, help="Optional file path to write JSON report")
     parser.add_argument("--verbose", action="store_true", help="Print progress details to stderr")
     args = parser.parse_args()
@@ -457,14 +548,53 @@ def main() -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    if shutil.which(args.claude_bin) is None:
-        notice = {
-            "error": "router_cli_unavailable",
-            "claude_bin": args.claude_bin,
-            "message": f"'{args.claude_bin}' CLI not found on PATH; fall back to simulated description-only evaluation.",
-        }
-        print(json.dumps(notice), file=sys.stderr)
-        return 3
+    selected_adapter = args.adapter
+    if selected_adapter == "auto":
+        selected_adapter = "custom" if args.router_cmd else "claude"
+
+    runner_fn: Callable[..., bool]
+    method_label: str
+    if selected_adapter == "custom":
+        if not args.router_cmd:
+            print("error: --adapter custom requires --router-cmd", file=sys.stderr)
+            return 2
+        argv = shlex.split(args.router_cmd)
+        if not argv or not _command_available(argv[0]):
+            notice = {
+                "error": "router_cli_unavailable",
+                "router_cmd": args.router_cmd,
+                "message": "Custom router command executable not found; fall back to simulated evaluation.",
+            }
+            print(json.dumps(notice), file=sys.stderr)
+            return 3
+        method_label = "custom-router-cmd"
+        skill_path_resolved = args.skill_path.resolve()
+
+        def runner_fn(q, s_name, desc, timeout, root, model, _bin):
+            return run_custom_router_query(
+                q,
+                s_name,
+                desc,
+                timeout,
+                root,
+                model=model,
+                router_cmd=args.router_cmd,
+                skill_path=skill_path_resolved,
+            )
+    else:
+        if not _command_available(args.router_bin):
+            notice = {
+                "error": "router_cli_unavailable",
+                "router_bin": args.router_bin,
+                "message": (
+                    f"'{args.router_bin}' CLI not found on PATH; pass --router-cmd for another "
+                    "host router or fall back to simulated description-only evaluation."
+                ),
+            }
+            print(json.dumps(notice), file=sys.stderr)
+            return 3
+        method_label = "claude-cli"
+        runner_fn = run_single_query
 
     description = args.description if args.description is not None else orig_description
     project_root = args.project_root.resolve() if args.project_root else find_project_root()
@@ -472,7 +602,7 @@ def main() -> int:
 
     if args.verbose:
         print(
-            f"Evaluating '{skill_name}' (train={len(train_set)}, test={len(test_set)}, runs={args.runs})",
+            f"Evaluating '{skill_name}' via {method_label} (train={len(train_set)}, test={len(test_set)}, runs={args.runs})",
             file=sys.stderr,
         )
 
@@ -486,7 +616,8 @@ def main() -> int:
         timeout=args.timeout,
         project_root=project_root,
         model=args.model,
-        claude_bin=args.claude_bin,
+        router_bin=args.router_bin,
+        runner=runner_fn,
     )
     test_report = (
         evaluate_queries(
@@ -499,17 +630,19 @@ def main() -> int:
             timeout=args.timeout,
             project_root=project_root,
             model=args.model,
-            claude_bin=args.claude_bin,
+            router_bin=args.router_bin,
+            runner=runner_fn,
         )
         if test_set
         else None
     )
 
     payload = {
-        "method": "claude-cli",
+        "method": method_label,
         "skill_name": skill_name,
         "description": description,
         "config": {
+            "adapter": selected_adapter,
             "holdout": args.holdout,
             "runs_per_query": args.runs,
             "threshold": args.threshold,

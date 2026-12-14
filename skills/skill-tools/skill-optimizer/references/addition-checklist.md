@@ -92,7 +92,7 @@ Follow `references/structure-patterns.md` §4 for shebangs, execute bits, docstr
 ### Post-flight
 - [ ] `SKILL.md` includes the invocation command and arguments
 - [ ] Shell scripts have execute permission (`chmod +x`)
-- [ ] Python scripts pass syntax compilation (`python3 -m py_compile`)
+- [ ] Python scripts pass read-only in-memory AST syntax verification (`python3 -B -c "import ast, pathlib; ast.parse(pathlib.Path('<script>').read_text(encoding='utf-8'))"`) — never run `py_compile`, which leaves `__pycache__/*.pyc` artifacts in the skill directory
 - [ ] `__init__.py` exists if module imports are used
 
 ---

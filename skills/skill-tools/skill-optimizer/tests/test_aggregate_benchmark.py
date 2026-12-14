@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit and CLI tests for skills/skill-tools/skill-auditor/scripts/aggregate_benchmark.py."""
+"""Unit and CLI tests for skills/skill-tools/skill-optimizer/scripts/aggregate_benchmark.py."""
 
 import json
 import subprocess

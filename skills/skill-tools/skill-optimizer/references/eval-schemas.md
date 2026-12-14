@@ -1,6 +1,6 @@
 # Evaluation Schemas Reference
 
-JSON schemas used by skill-auditor. Load this file when you need to create or validate evaluation data structures.
+JSON schemas used by `skill-optimizer` evaluation workflows. Load this file when creating or validating evaluation data structures (`evals.json`, `eval_metadata.json`, `timing.json`, `grading.json`, `benchmark.json`, `comparison.json`, `analysis.json`, `history.json`, `feedback.json`, `trigger-queries.json`).
 
 ## Table of Contents
 1. [evals.json](#evalsjson)
@@ -73,7 +73,7 @@ Give each eval a descriptive name based on what it's testing — not just "eval-
 
 Wall clock timing for a run. Located at `<run-dir>/timing.json`.
 
-**How to capture:** When a subagent task completes, the notification includes `total_tokens` and `duration_ms`. Save immediately — this data is not persisted elsewhere.
+**How to capture:** Record wall-clock `total_duration_seconds` from run start/end timestamps whenever available. If the host runtime exposes token or millisecond telemetry (`total_tokens`, `duration_ms`), save them immediately when each run finishes; if the host does not expose token metrics, omit `total_tokens` (or record `0`) and note `"tokens unavailable in this host runtime"` in benchmark notes.
 
 ```json
 {
@@ -211,7 +211,7 @@ Aggregated benchmark results. Located at `<workspace>/iteration-<N>/benchmark.js
   "metadata": {
     "skill_name": "pdf",
     "skill_path": "/path/to/pdf",
-    "executor_model": "claude-sonnet-4-20250514",
+    "executor_model": "model-id-used-by-host",
     "timestamp": "2026-01-15T10:30:00Z",
     "evals_run": [1, 2, 3],
     "runs_per_configuration": 3

@@ -49,7 +49,7 @@ Detailed rubrics for all 19 static audit dimensions. Load this file in `§Step 3
 ## 2. Design Coherence
 **Slug:** `design-coherence`
 
-**What to measure**: Anchored on the reconstructed `Design Model` (`§Step 2 — Reconstruct the design model`), whether the skill's stated purpose, triggering surface, core mechanism/guardrails, incremental edits, sibling skill boundaries, and doc↔script/eval contracts form a coherent, maintainable whole. Evaluate four concrete sub-checks:
+**What to measure**: Anchored on the reconstructed `Design Model` (`§Step 2 — Reconstruct the design model`), whether the skill's stated purpose, declared positioning/generalizability scope, triggering surface, core mechanism/guardrails, incremental edits, sibling skill boundaries, and doc↔script/eval contracts form a coherent, maintainable whole. Evaluate five concrete sub-checks:
 
 **Sub-check A — Purpose–Mechanism–Trigger alignment**:
 - Check whether the workflow's hard constraints, deliverables, and tool permissions actually serve the user problem promised by `description` and the opening summary.
@@ -74,9 +74,15 @@ Detailed rubrics for all 19 static audit dimensions. Load this file in `§Step 3
 - **Doc ↔ Eval (static only — never run evals)**: Read `evals/evals.json` and check whether any `expected_output` or `assertions`/`expectations` directly contradict current `SKILL.md` rules (stale eval assertions that would mislead future optimization).
   - **Warning threshold**: ≥ 1 eval assertion or `expected_output` directly contradicts a current rule in `SKILL.md` (or `evals.json` has malformed JSON / mismatched `skill_name`).
 
+**Sub-check E — Generalizability, anti-overfitting & host portability**:
+- Compare the skill's declared `Positioning & generalizability scope` (from `Design Model`) against the concrete assumptions embedded in `SKILL.md`, `references/`, and `scripts/`.
+- **Error threshold**: A skill declaring general or cross-agent applicability relies on an unannounced single-host CLI, private host telemetry field, or single-repository path in its primary workflow with no adapter or documented fallback, preventing it from running across its declared audience.
+- **Warning threshold**: A skill claiming general applicability leaks unintended vertical lock-in, single-host assumptions (even with partial fallback), single-incident workflow patches, or hard-coded repo conventions that restrict reuse across fitting scenarios.
+- **How to detect**: Inspect declared scope (`description`, intro, repo context if stated) vs concrete tool invocations, environment assumptions, file layouts, and special-case rules. Ask: **"If someone installs this skill in another supported host or another project matching its stated trigger, what silently breaks or becomes irrelevant?"**
+
 **Common false positives**:
-- **Subjective alternative design ("I would build it differently")**: Disagreeing with a valid, internally consistent design choice is NEVER an `error` or `warning`. Every `design-coherence` finding requires concrete textual evidence of internal tension, patchwork accumulation, cross-sibling conflict, or doc↔script/eval mismatch. Put optional alternative ideas in `Style Suggestions` or drop them.
-- **Intentional narrow scope**: A skill that deliberately owns one crisp job (e.g., pure read-only auditing without editing, or text-only prompt rewriting that cleanly hands off ambiguous task execution to a sibling) is well-scoped, not misaligned.
+- **Subjective alternative design ("I would build it differently")**: Disagreeing with a valid, internally consistent design choice is NEVER an `error` or `warning`. Every `design-coherence` finding requires concrete textual evidence of internal tension, patchwork accumulation, unintended lock-in, cross-sibling conflict, or doc↔script/eval mismatch. Put optional alternative ideas in `Style Suggestions` or drop them.
+- **Deliberately vertical / narrow scope**: A skill that explicitly declares a narrow vertical scenario, specific product/tool, or crisp single-job boundary in both `description` and body (e.g., an internal CLI onboarding skill, a specific framework integration, or pure read-only auditing) is well-scoped, NOT a generalizability failure. Sub-check E only flags narrow lock-in that *contradicts* a broader declared positioning or overfits a one-off incident.
 - **Legitimate first-principles guardrails**: Concise safety/scope invariants against real LLM failure modes (prompt injection defense, refusing destructive writes without confirmation, handling empty invocations) are healthy engineering, not patchwork accretion.
 - **Flags for external tools**: CLI flags mentioned in docs for third-party commands (`yt-dlp --list-subs`, `git diff --stat`) are NOT mismatches against a bundled script's `argparse`—always verify which command owns a flag before flagging Sub-check D.
 - **Standalone skills**: When no sibling skills exist in the same directory (or sibling scanning was skipped for a flat global install root), mark Sub-check C as N/A in coverage and never invent hypothetical sibling overlaps.
@@ -146,7 +152,7 @@ Detailed rubrics for all 19 static audit dimensions. Load this file in `§Step 3
 
 **How to detect**: Count occurrences of MUST, ALWAYS, NEVER, CRITICAL (case-sensitive for capitals). For each occurrence, check if the surrounding 2 lines contain a rationale clause. Also check that instructions start with verbs ("Read...", "Scan...", "Generate...") rather than noun phrases ("The reading of...", "A scan should be...").
 
-**Sub-check: Over-specificity / overfitting** — Instructions that hardcode specific file names, specific user scenarios, particular format strings, or narrow examples as if they were the only use case. Overly specific instructions cause the model to follow them rigidly instead of generalizing to the user's actual context.
+**Sub-check: Over-specificity / overfitting (instruction-level)** — Instructions that hardcode literal filenames, specific column names, exact version numbers, or single-scenario examples as if they were the only use case. Overly specific wording causes the model to follow them rigidly instead of generalizing to the user's actual context. (For architectural/structural vertical or single-host lock-in that contradicts a skill's declared positioning, file under `design-coherence` Sub-check E rather than double-counting here.)
 
 - Warning threshold: > 3 instructions that reference concrete filenames, specific column names, exact version numbers, or single-scenario examples where the skill is meant to handle a general class of inputs.
 - How to detect: Scan for patterns like quoted file paths (`"report.xlsx"`), hardcoded identifiers, or instructions that read like "the user will provide X in format Y" when the skill should handle multiple formats. Also look for chains of narrow `if/then` rules that could be replaced by a general principle with an explanation of *why*.
@@ -298,18 +304,18 @@ LLMs process text as token sequences — they don't perceive spatial relationshi
 
 This dimension applies only to **workflow/process diagrams** — sequences of steps, phases, or actions. Directory structure diagrams (`skill-name/├── SKILL.md`) are excluded because they are a well-established convention with extensive training exposure that LLMs parse reliably.
 
-**Warning threshold**: A block containing 2+ tree-drawing characters (`│`, `├`, `└`, `─`, `┌`, `┐`, `┘`, `┤`, `┬`, `┴`, `┼`) where the content describes actions, phases, steps, or workflows rather than file paths.
+**Info threshold**: A block containing 2+ tree-drawing characters (`│`, `├`, `└`, `─`, `┌`, `┐`, `┘`, `┤`, `┬`, `┴`, `┼`) where the content describes actions, phases, steps, or workflows rather than file paths. *(Low-priority prose hygiene: report at `info` or `style` only—never `warning` or `error`.)*
 
 **How to detect**:
 1. Scan for fenced or inline blocks containing tree-drawing characters.
 2. Classify each match:
    - **Directory structure**: Lines contain file extensions (`.md`, `.py`, `.json`, `.sh`), path separators (`/`), or common directory names (`scripts/`, `references/`, `assets/`, `src/`). → Skip.
-   - **Workflow diagram**: Lines contain action verbs, phase/step numbers, arrow operators (`→`, `->`, `=>`), or process nouns ("brainstorm", "plan", "launch", "evaluate", "generate", "monitor"). → Flag as warning.
+   - **Workflow diagram**: Lines contain action verbs, phase/step numbers, arrow operators (`→`, `->`, `=>`), or process nouns ("brainstorm", "plan", "launch", "evaluate", "generate", "monitor"). → Flag as info.
 3. If a block mixes file paths and action descriptions, flag at **info** level for manual review.
 
 **Finding format**: Include a before/after conversion showing how the tree diagram would look as a numbered list.
 
-**Example before (warning)**:
+**Example before (info)**:
 ```
 release-workflow <tag>
    │
@@ -329,15 +335,15 @@ release-workflow <tag>
 
 **Common false positives**:
 - Directory tree diagrams showing file/folder structure — these are not workflow diagrams. Classify by content, not by characters.
-- A tree diagram inside an "Output Format" section may specify user-facing output rather than LLM instructions. In that context the diagram serves a formatting purpose. Flag at info level rather than warning.
-- Very short trees (under 5 lines, single level) have minimal token overhead. Flag at info level.
+- A tree diagram inside an "Output Format" section may specify user-facing output rather than LLM instructions. In that context the diagram serves a formatting purpose. Skip or note at style level.
+- Very short trees (under 5 lines, single level) have minimal token overhead. Skip or note at style level.
 
 ## 15. Visual Noise
 **Slug:** `visual-noise`
 
 **What to measure**: Decorative markdown formatting, emoji, and HTML styling that consumes tokens without adding semantic value for the LLM. Humans benefit from visual emphasis (bold, color, emoji); LLMs pay the token cost but derive no comprehension benefit.
 
-**Warning threshold**: More than 5 purely-decorative markers per 100 lines. "Purely-decorative" means the formatting adds visual emphasis but no semantic information — removing it would not change the instruction's meaning.
+**Info threshold**: More than 5 purely-decorative markers per 100 lines. "Purely-decorative" means the formatting adds visual emphasis but no semantic information — removing it would not change the instruction's meaning. *(Low-priority prose hygiene: report at `info` or `style` only—never `warning` or `error`.)*
 
 **How to detect**:
 1. **Emoji in instructions**: Scan for emoji characters used as bullet markers or emphasis (e.g., `🔥 Important`, `✅ Step complete`, `⚠️ Warning`). Emoji in output templates or user-facing content are acceptable.
@@ -355,7 +361,7 @@ release-workflow <tag>
 
 **What to measure**: Whether cross-references use explicit section names or anchors versus positional language ("above", "below", "earlier", "following") that relies on visual proximity. LLMs process tokens sequentially and don't have a spatial sense of "above" and "below" the way a human scanning a page does. Named references are unambiguous; positional references require the model to search backward or forward.
 
-**Warning threshold**: More than 2 positional references per 50 lines without an accompanying explicit anchor.
+**Info threshold**: More than 2 positional references per 50 lines without an accompanying explicit anchor. *(Low-priority prose hygiene: report at `info` or `style` only—never `warning` or `error`.)*
 
 **How to detect**:
 1. Scan for positional reference phrases: "see above", "as mentioned above", "the table above", "see below", "as follows", "the following", "as mentioned earlier", "the preceding", "per the earlier section".
