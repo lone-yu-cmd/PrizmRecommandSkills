@@ -14,11 +14,11 @@
     },
     {
       "id": 2,
-      "prompt": "/prompt-rewrite 帮我把 skills/prompt-tools/prompt-scope 的文档再精简一点",
-      "expected_output": "Treats the unquoted trailing text after `/prompt-rewrite` as an in-session draft. Allowed to do a minimal read-only glance at `skills/prompt-tools/prompt-scope/SKILL.md` to anchor concrete sections/line count and avoid redundant `[verify: ...]` questions about file paths, while strictly NOT editing any file or starting the refactor before confirmation. Delivers Path B three-part output plus structured confirmation for genuine undecided choices (e.g., target length/what to cut) and next step.",
+      "prompt": "/prompt-rewrite 帮我把 src/auth 模块的错误处理整理得更统一一点",
+      "expected_output": "Treats the unquoted trailing text after `/prompt-rewrite` as an in-session draft. Allowed to perform a bounded minimal read-only glance (1-3 quick reads of `src/auth/` layout or entry files) to anchor concrete paths and eliminate avoidable `[verify: ...]` questions about file locations, while strictly avoiding deep multi-hop exploration, file edits, or premature refactoring before confirmation. Delivers Path B three-part output plus structured confirmation for genuine undecided choices (e.g., unified error format/compatibility constraints) and next step.",
       "assertions": [
-        "将 `/prompt-rewrite` 后的无引号文本视为当前会话有效原稿，不拒收也不提前修改文件或直接动手精简",
-        "允许做最小只读查看以锁定实际文件路径或结构、避免无意义的占位提问，但严格守住零写入、零偷跑执行红线",
+        "将 `/prompt-rewrite` 后的无引号文本视为当前会话有效原稿，不拒收也不提前修改文件或直接动手重构",
+        "允许做 1–3 次有界的最小只读查看以锁定实际文件路径或结构、避免无意义的占位提问，但不做深层多跳探索，且严守零写入、零偷跑执行红线",
         "输出单份可复制 fenced prompt、1:1 改动说明，并调用结构化提问工具确认剩余真实决策项与是否继续执行"
       ],
       "files": []

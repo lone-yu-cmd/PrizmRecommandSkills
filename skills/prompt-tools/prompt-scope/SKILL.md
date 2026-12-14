@@ -61,21 +61,21 @@ Frame the request internally before deep reading:
 3. **Criteria**: define what counts as `blocker` (violates hard rule/contract), `should-fix` (misses goal/constraint), `nice-to-have` (concrete minor value), or `question` (high-impact suspicion lacking decisive evidence). Pure personal style preference is not a finding.
 4. **Decision-relevance filter**: drop any candidate check whose outcome would not change the decision.
 
-### Step 2 — Bounded associative lookup (`关联排查`) & Ripple-Scope Stop Rule
+### Step 2 — Map 1-hop coupled neighbors (`关联排查`) & Ripple-Scope Stop Rule
 
-Before concluding or editing, inspect the **directly coupled neighbors** that the user may not have named explicitly but that materially interact with the target:
+Identify the **directly coupled neighbors** that the user may not have named explicitly but that materially interact with the target (using at most a quick read-only peek to verify what exists before drafting the contract):
 - Upper/lower structural layers (e.g., index ↔ module doc ↔ detail spec, interface ↔ implementation)
 - Direct callers, consumers, shared configs, or public contracts
 - Derived, generated, or installed copies that can drift from source
 
 **Ripple-Scope Stop Rule (prevent whole-repo sprawl):**
-- Follow at most **1 hop** of direct dependencies or owning contracts from the stated target.
+- Bound planned inspection to at most **1 hop** of direct dependencies or owning contracts from the stated target.
 - Expand a second hop **only** when a confirmed blocker at hop 1 directly requires verifying blast radius to avoid breaking the decision.
 - Stop reading immediately once additional files stop changing the conclusion; list unchecked outer hops transparently under `未检查` with reason instead of silently crawling the repository.
 
 ### Step 3 — Present a compact Scope Contract (<= 10 lines)
 
-Before executing multi-artifact Tier 3 work, print a compact contract (localize labels on non-Chinese requests; omit lines that do not apply). If the user explicitly said `"直接做"`, keep this contract internal, state key assumptions/criteria in one line, and proceed read-only:
+Before deep evidence gathering or multi-artifact execution, print a compact contract (localize labels on non-Chinese requests; omit lines that do not apply). If the user explicitly said `"直接做"`, keep this contract internal, state key assumptions/criteria in one line, and proceed read-only:
 
 ```text
 本次按 prompt-scope 执行：<只读 / 写入>；先列范围契约，再给结论与覆盖说明。
@@ -90,9 +90,9 @@ Before executing multi-artifact Tier 3 work, print a compact contract (localize 
 
 If a blocking ambiguity remains that quick read-only lookup cannot resolve, invoke the structured question tool (max 3 independent questions) before proceeding.
 
-### Step 4 — Execute & surface adjacent findings
+### Step 4 — Gather planned evidence, execute & surface adjacent findings
 
-1. Execute strictly within the confirmed scope contract and gather only the planned evidence.
+1. Gather the planned target and 1-hop evidence strictly within the confirmed Scope Contract and execute the agreed read-only check or write task.
 2. **Never suppress adjacent / out-of-scope discoveries (`其他观察 / 新发现`)**: if inspection uncovers a real problem outside original scope, classify whether it blocks the current task (if yes, update the contract and explain why) or stands alone (report under `其他观察 / 新发现` with location, evidence, impact, and suggested next step; do not silently fix it).
 3. Present findings concisely without unnecessary tables:
    `[should-fix][high] 位置 → 证据 → 影响 → 最小修复 → 验证方式`
