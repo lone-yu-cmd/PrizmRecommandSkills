@@ -1,6 +1,6 @@
 # Rewrite & Enhancement Playbook
 
-Mechanics for every change type across all five optimizer actions: thresholds, loading-level placement, evidence-first diagnosis, writing and rewrite patterns, description & trigger checks, health fixes, preview format, and verification. Load in Phase 1 and keep open through Phase 3.
+Mechanics for every change type across all five optimizer actions: thresholds, loading-level placement, evidence-first diagnosis, writing and rewrite patterns, description & trigger checks, health fixes, and verification. Load in Phase 1 and keep open through Phase 2.
 
 ## Table of contents
 
@@ -9,8 +9,7 @@ Mechanics for every change type across all five optimizer actions: thresholds, l
 3. [Evidence-first diagnosis, writing & rewrite standards](#3-evidence-first-diagnosis-writing--rewrite-standards)
 4. [Description construction, update decision & trigger sanity check](#4-description-construction-update-decision--trigger-sanity-check)
 5. [Health fixes](#5-health-fixes)
-6. [Unified diff preview format](#6-unified-diff-preview-format)
-7. [Verification checklist](#7-verification-checklist)
+6. [Verification checklist](#6-verification-checklist)
 
 ---
 
@@ -93,7 +92,7 @@ Four rules keep splitting and additions healthy:
 - **Redundant → deleted**: Remove lines that change nothing — restatements of default model behavior ("be thorough and careful"), the same rule repeated in two sections, stacked emphasis ("**MUST always**"), or rare edge cases whose token cost exceeds their value.
 - **Contradiction → one survivor**: Two incompatible instructions are a bug. Keep the one reflecting the author's intent, remove the other, and state why; ask if genuinely ambiguous rather than picking the newer line.
 - **Prose → numbered steps**: Encode sequential actions as numbered lists so steps cannot be misread as parallel options.
-- **Positional → named**: Replace `"see above"` with explicit targets like `"see §Phase 2 Group 3"`.
+- **Positional → named**: Replace `"see above"` with explicit targets like `"see §Phase 2 Apply Approved Edits"`.
 
 ### Clean-slate rewrites (no legacy-draft compatibility)
 
@@ -106,7 +105,7 @@ Do not minimize diffs just to keep old sentences lining up:
   Before: Test cases come from the QA wiki page. Do not open that page and do not call wiki-search.
   After:  No automated test suite exists for this workflow; verify outputs manually against §Output Format.
   ```
-- **Edit-history commentary → deleted**: Remove prose explaining why the skill changed or what it previously depended on (`"previously fetched from X"`, `"updated to drop Y"`). Keep change rationales in the Phase 1/2 preview, never inside the skill text.
+- **Edit-history commentary → deleted**: Remove prose explaining why the skill changed or what it previously depended on (`"previously fetched from X"`, `"updated to drop Y"`). Keep change rationales in the Phase 1 change list or post-edit summary, never inside the skill text.
 
 ### Authoring standards (for new or rewritten text)
 
@@ -134,11 +133,11 @@ Write slightly pushy to counter model undertriggering without claiming unrelated
 
 - **Update needed when**: an addition introduces a new capability, mode, trigger scenario, supported domain/framework, or user-facing keywords — or a `rewrite`/`delete` removes a premise, tool, or term that `description` still names (drop the retired wording so `description` shares the body's single terminology set).
 - **Update NOT needed when**: an edit deepens existing behavior without changing scope or terminology, adds internal structure (`references/`, `agents/`) invisible to users, or adds illustrative examples.
-- **Confirmation rule**: Show `current`, highlight what changed, propose the revised `description`, and wait for user approval — never auto-modify `description`.
+- **Confirmation rule**: Show `current`, highlight what changed, propose the revised `description`, and wait for user approval in Phase 1 (or in the Phase 2 report when a pre-authorized run has no explicit authorization to edit `description`) — never auto-modify `description`.
 
 ### Trigger boundary dry-run
 
-Whenever proposing a new or revised `description`, attach **4–6 realistic sanity queries** in the preview so the author can spot misfires immediately:
+Whenever proposing a new or revised `description`, attach **4–6 realistic sanity queries** alongside the proposal so the author can spot misfires immediately:
 - **2–3 should-trigger queries**: realistic user prompts, including at least one implicit phrasing that does not name the skill explicitly.
 - **2–3 should-not-trigger queries**: tricky near-miss requests sharing keywords with the skill that belong to a neighboring task.
 
@@ -160,53 +159,21 @@ Whenever proposing a new or revised `description`, attach **4–6 realistic sani
 
 ---
 
-## 6. Unified diff preview format
-
-Group changes by file in change-list order (for small targeted edits, combine this preview with the Phase 1 change list into one single confirmation gate). Label every hunk in existing files and explain *why*; show new files in full with the standard they follow:
-
-```text
-SKILL.md
-  [add] after §Output Format (~22 lines)
-    why: requested Fix Suggestions section; follows addition-checklist.md §2
-    + ## Fix Suggestions ...
-
-  [extract] L345-411 §Error Recovery → references/error-recovery.md
-    why: 67 lines only needed on the validation-failure branch
-    pointer added at §Phase 2 Step 3
-
-  [rewrite] L83
-    - ALWAYS name output report_final.docx
-    + Name the output to match the user's input filename, because downstream
-      tools expect the two to correspond.
-    why: hardcoded name prevents generalization
-
-  [delete] L120-124
-    - "Be thorough and careful."
-    why: restates default model behavior
-
-references/error-recovery.md (new file, follows structure-patterns.md §2)
-  [insert] full content (67 lines moved from SKILL.md, headings preserved)
-```
-
-Close with totals — files touched, lines added, lines removed, projected `SKILL.md` length — then wait for confirmation.
-
----
-
-## 7. Verification checklist
+## 6. Verification checklist
 
 Report every item individually as `PASS` or `FAIL` with evidence.
 
 **Structure**
 1. **Lossless completeness** (`extract`) — every active block extracted from `SKILL.md` exists in a bundled file with matching content (applies to extractions only, not intentional `rewrite`/`delete` premise removals).
-2. **Clean-slate consistency** (`rewrite`/`delete`) — single terminology set (including verdict/conclusion terms) across the edited `SKILL.md` body and `references/`, zero prohibitions naming revoked links, pages, or tools, and zero edit-history or prior-dependency commentary inside skill text; for `description`, `PASS` when aligned or when a Phase 2 Group 4 update was proposed pending confirmation (noting unconfirmed drift), and `FAIL` (without auto-editing) when retired premises/terms remain in `description` with no Group 4 proposal.
+2. **Clean-slate consistency** (`rewrite`/`delete`) — single terminology set (including verdict/conclusion terms) across the edited `SKILL.md` body and `references/`, zero prohibitions naming revoked links, pages, or tools, and zero edit-history or prior-dependency commentary inside skill text; for `description`, `PASS` when aligned or when a revised `description` was proposed pending confirmation (noting unconfirmed drift), and `FAIL` (without auto-editing) when retired premises/terms remain in `description` with no proposal.
 3. **Pointer integrity** — every path mentioned in `SKILL.md` exists on disk; every bundled file is named from `SKILL.md` with a loading condition (or, for `assets/` consumed by a bundled script, referenced by that script whose pointer is in `SKILL.md`).
 4. **No new duplication** — neither extracted nor newly added content is duplicated between `SKILL.md` and `references/`.
 5. **Standalone readability** — reading `SKILL.md` alone still executes the workflow end to end.
 6. **Budget & TOC** — `SKILL.md` is under 500 lines; any reference >300 lines has a TOC.
-7. **Frontmatter** — valid YAML; `name` matches directory; verify `description` matches capabilities (if missed in Phase 2 Group 4, flag suggestion without auto-editing).
+7. **Frontmatter** — valid YAML; `name` matches directory; verify `description` matches capabilities (if missed in Phase 1, flag suggestion without auto-editing).
 8. **Scope adherence & addition post-flight** — zero edits outside approved items (and `insert-only` verified if `add-only` was requested); any `add` items pass `references/addition-checklist.md`.
 9. **Generalizability & host portability** — edits did not hardcode single-case paths/assumptions, stack symptom patches, or introduce unannounced host-specific dependencies into a general-purpose skill (deliberately vertical skills with explicit declared boundaries are respected).
 
 **Behavior (self-contained)**
 10. If `evals/evals.json` exists: rerun prompts in an isolated workspace outside the target skill directory against both the updated skill and the pre-edit snapshot (parallel subagents when available, or serial runs noting that limitation), and report pass-rate delta and any per-case regressions (using `references/eval-playbook.md` and bundled grading/benchmark scripts for formal multi-case runs).
-11. If no `evals/evals.json` exists and core workflow logic or `description` changed: propose 2 realistic smoke-test prompts (plus 4–6 trigger boundary queries if `description` changed and not already verified) and offer to run a before/after check against the pre-edit snapshot; if the user skips behavioral testing (or edits were purely mechanical health fixes), state `"behavior unverified"` directly in the verdict line.
+11. If no `evals/evals.json` exists and core workflow logic or `description` changed: propose 2 realistic smoke-test prompts (plus 4–6 trigger boundary queries if `description` changed and not already shown in Phase 1) and offer to run a before/after check against the pre-edit snapshot; if the user skips behavioral testing (or edits were purely mechanical health fixes), state `"behavior unverified"` directly in the verdict line.

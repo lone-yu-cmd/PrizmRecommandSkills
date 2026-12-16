@@ -1,6 +1,6 @@
 # Behavioral Evaluation, Benchmarking & Trigger Measurement Playbook
 
-Full protocol for `skill-optimizer` evaluation workflows: controlled baseline runs, grading, benchmarking, static HTML review, blind A/B comparisons, cross-agent trigger measurement, and grade-only scoring. Load this file whenever running formal behavioral verification after optimization (`Phase 3`), or when invoked directly in `eval-only`, `compare`, `trigger-eval`, or `grade-only` mode.
+Full protocol for `skill-optimizer` evaluation workflows: controlled baseline runs, grading, benchmarking, static HTML review, blind A/B comparisons, cross-agent trigger measurement, and grade-only scoring. Load this file whenever running formal behavioral verification after optimization (`Phase 2`), or when invoked directly in `eval-only`, `compare`, `trigger-eval`, or `grade-only` mode (`§Direct Evaluation Modes`).
 
 ## Table of Contents
 
