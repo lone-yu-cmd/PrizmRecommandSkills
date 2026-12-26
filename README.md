@@ -18,7 +18,7 @@ npx skills add https://github.com/lone-yu-cmd/PrizmRecommandSkills/tree/master/s
 # 3. 只安装 Skill 研发与评测套件（skill-tools）
 npx skills add https://github.com/lone-yu-cmd/PrizmRecommandSkills/tree/master/skills/skill-tools
 
-# 4. 只安装设计理念评审与会话纠错沉淀类（design-tools）
+# 4. 只安装产品审美、设计理念评审与会话纠错沉淀类（design-tools）
 npx skills add https://github.com/lone-yu-cmd/PrizmRecommandSkills/tree/master/skills/design-tools
 
 # 5. 只安装视频与社媒内容解析类（media-tools）
@@ -71,10 +71,11 @@ npx skills add lone-yu-cmd/PrizmRecommandSkills
 | Skill Reviewer | `skills/skill-tools/skill-reviewer/` | 静态只读 Skill 规范与通用性审计：内置只读 `static_checks.py`，先还原含定位/适用范围的 Design Model（支持增量 Diff 防漂移），再按 19 维（前提可观测性、通用性/跨宿主防过拟合、文档↔脚本/Eval 契约与结构安全；6 项行文 lint 压在 `info/style`）输出分级报告 |
 | Skill Optimizer | `skills/skill-tools/skill-optimizer/` | 面向已有 Skill 的优化与跨宿主行为评测闭环：统一 5 类原子动作（增/拆/改/删/修）与作用域锁，内置对照基线 Eval、聚合基准统计、盲测 A/B 对比、静态 HTML 审阅页与支持 `--router-cmd` 的跨宿主触发率测量 |
 
-### 4. `skills/design-tools/` — 设计理念评审与会话纠错沉淀
+### 4. `skills/design-tools/` — 产品审美、设计理念评审与会话纠错沉淀
 
 | Skill | 目录 | 说明 |
 |---|---|---|
+| Product Aesthetics | `skills/design-tools/product-aesthetics/` | 按产品场景选择审美与交互判断，支持九种模式、同条件对照及偏好校准 |
 | Design Grill | `skills/design-tools/design-grill/` | 两阶段广义设计理念评审：先静默读取已有 Skill/产品/方案，通过 AI 预设候选理解 + 自由填写（不限题数）拷问作者真实意图，再基于原话与事实只读评审理念对齐、定位成立与评估/审查维度合理性 |
 | Session Retro | `skills/design-tools/session-retro/` | 手动/显式调用的会话纠错沉淀：从当前会话提取用户纠正与有执行实证的返工，跟随软链核对真实路径（工作区外副本显式预警），单次确认后无历史兼容地就地改写原 Skill/文档，绝不新建复盘文件 |
 
@@ -161,6 +162,12 @@ review loop 我这堆未提交的改动，拒绝意见要带证据
 ---
 
 ### `design-tools`
+
+#### `product-aesthetics`
+
+```text
+/product-aesthetics compare 比较同一任务在改版前后的工作台布局和操作成本
+```
 
 #### `design-grill`
 面向已有 Skill、产品方案、PRD 或功能设计的两阶段设计理念拷问评审：先静默通读目标产物（暂不评判），再用不限题数的「AI 预设候选理解选项 + 自由填写」深度追问初衷、未说出口的疑虑、垂直/通用定位与核心取舍（对模糊回答最多二选一压测 1–2 轮，确未想清则显式记为「作者未决悬念 · 高风险」），随后严格引用原话与实际设计证据、区分事实与 `[推测]`，只读输出理念对齐、定位成立与评估/审查维度合理性评审（不设条数上限、实事求是不凑缺陷、零外部 Skill 耦合）。
