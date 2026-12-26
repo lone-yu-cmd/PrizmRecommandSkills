@@ -7,3 +7,10 @@ review-loop-workspace/
 skills/code-quality/review-loop/evals/
 __pycache__/
 *.pyc
+
+# PrizmKit
+.prizmkit/*
+!.prizmkit/prizm-docs/
+!.prizmkit/rules/
+.prizmkit/rules/builtin/
+!.prizmkit/project-brief.md
