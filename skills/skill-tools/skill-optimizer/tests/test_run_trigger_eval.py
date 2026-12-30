@@ -258,8 +258,8 @@ print(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "tool
                     "nonexistent_claude_cli_xyz",
                 ],
                 capture_output=True,
-                text=True,
-            )
+                text=True, encoding="utf-8", errors="replace"
+             )
             self.assertEqual(res_missing_bin.returncode, 3)
             self.assertIn("router_cli_unavailable", res_missing_bin.stderr)
 
@@ -304,8 +304,8 @@ print(json.dumps(ev), flush=True)
                     str(out_json),
                 ],
                 capture_output=True,
-                text=True,
-            )
+                text=True, encoding="utf-8", errors="replace"
+             )
             self.assertEqual(res_ok.returncode, 0, res_ok.stderr)
             report = json.loads(out_json.read_text(encoding="utf-8"))
             self.assertEqual(report["method"], "claude-cli")
@@ -340,7 +340,7 @@ print(json.dumps({"triggered": "trigger" in query}))
                     "--project-root",
                     str(root),
                     "--router-cmd",
-                    f"{sys.executable} {custom_router}",
+                    json.dumps([sys.executable, str(custom_router)]),
                     "--runs",
                     "2",
                     "--workers",
@@ -349,8 +349,8 @@ print(json.dumps({"triggered": "trigger" in query}))
                     str(custom_out),
                 ],
                 capture_output=True,
-                text=True,
-            )
+                text=True, encoding="utf-8", errors="replace"
+             )
             self.assertEqual(res_custom.returncode, 0, res_custom.stderr)
             custom_report = json.loads(custom_out.read_text(encoding="utf-8"))
             self.assertEqual(custom_report["method"], "custom-router-cmd")

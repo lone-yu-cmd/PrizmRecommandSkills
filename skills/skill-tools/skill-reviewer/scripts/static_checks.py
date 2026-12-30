@@ -634,8 +634,8 @@ def inspect_git_diff(skill_dir: Path, include_diff: bool, base_ref: str | None) 
             cwd=str(skill_dir),
             capture_output=True,
             text=True,
-            timeout=5,
-        )
+            timeout=5, encoding="utf-8", errors="replace"
+         )
         if top.returncode != 0:
             return info
         repo_root = Path(top.stdout.strip())
@@ -647,8 +647,8 @@ def inspect_git_diff(skill_dir: Path, include_diff: bool, base_ref: str | None) 
             cwd=str(repo_root),
             capture_output=True,
             text=True,
-            timeout=5,
-        )
+            timeout=5, encoding="utf-8", errors="replace"
+         )
         if st.returncode == 0 and st.stdout.strip():
             info["dirty_files"] = [ln.strip() for ln in st.stdout.splitlines() if ln.strip()]
 
@@ -660,7 +660,7 @@ def inspect_git_diff(skill_dir: Path, include_diff: bool, base_ref: str | None) 
                 if base_ref:
                     cmd.append(base_ref)
                 cmd.extend(["--", rel])
-                diff = subprocess.run(cmd, cwd=str(repo_root), capture_output=True, text=True, timeout=5)
+                diff = subprocess.run(cmd, cwd=str(repo_root), capture_output=True, text=True, timeout=5, encoding="utf-8", errors="replace")
                 if diff.returncode == 0 and diff.stdout.strip():
                     info["diff_stat"] = diff.stdout.strip()
     except Exception:
@@ -701,5 +701,14 @@ def main() -> int:
     return 0
 
 
+def _configure_utf8_stdio():
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 if __name__ == "__main__":
+    _configure_utf8_stdio()
     sys.exit(main())

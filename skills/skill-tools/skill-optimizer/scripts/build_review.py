@@ -193,7 +193,7 @@ def load_outputs(config_dir: Path) -> list[dict]:
                     })
                 continue
 
-            text = raw.decode("utf-8", errors="replace")
+            text = raw.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
             truncated = len(text) > MAX_CHARS
             files.append({
                 "name": rel,
@@ -772,5 +772,14 @@ def main() -> int:
     return 0
 
 
+def _configure_utf8_stdio():
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 if __name__ == "__main__":
+    _configure_utf8_stdio()
     raise SystemExit(main())

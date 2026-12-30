@@ -31,18 +31,44 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import queue
 import random
 import re
-import select
 import shlex
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Callable
+
+
+def _python_wrapped(argv: list[str]) -> list[str]:
+    """Allow executable Python scripts to be passed directly on Windows."""
+    if os.name == "nt" and argv:
+        candidate = Path(argv[0])
+        if candidate.is_file() and candidate.suffix.lower() in {".py", ".pyw"}:
+            return [sys.executable, str(candidate), *argv[1:]]
+    return argv
+
+
+def _split_router_cmd(router_cmd: str) -> list[str]:
+    """Parse either a JSON argv array (Windows-safe) or a POSIX-style command string."""
+    text = router_cmd.strip()
+    if text.startswith("["):
+        try:
+            raw = json.loads(text)
+        except json.JSONDecodeError:
+            raw = None
+        if isinstance(raw, list) and raw and all(isinstance(item, str) and item for item in raw):
+            return raw
+    if os.name == "nt":
+        parts = shlex.split(text, posix=False)
+        return [p[1:-1] if len(p) >= 2 and p[0] == p[-1] and p[0] in ("\"", "'") else p for p in parts]
+    return shlex.split(text)
 
 
 def _unquote_yaml_scalar(raw: str) -> str:
@@ -230,7 +256,7 @@ def run_custom_router_query(
     skill_path: Path | None = None,
 ) -> bool:
     """Run a host-agnostic custom router command without shell expansion."""
-    argv = shlex.split(router_cmd)
+    argv = _python_wrapped(_split_router_cmd(router_cmd))
     if not argv:
         raise ValueError("Empty --router-cmd")
 
@@ -247,6 +273,8 @@ def run_custom_router_query(
         argv,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=timeout,
         cwd=str(project_root),
         env=env,
@@ -354,7 +382,7 @@ def run_single_query(
         )
 
         cmd = [
-            router_bin,
+            *_python_wrapped([router_bin]),
             "-p", query,
             "--output-format", "stream-json",
             "--verbose",
@@ -373,36 +401,36 @@ def run_single_query(
         )
 
         state: dict = {"pending_tool_name": None, "accumulated_json": "", "triggered": False}
-        start_time = time.time()
-        buffer = ""
+        deadline = time.time() + timeout
+        events: "queue.Queue[str | None]" = queue.Queue()
+
+        def _pump() -> None:
+            try:
+                assert process.stdout is not None
+                for raw_line in iter(process.stdout.readline, b""):
+                    events.put(raw_line.decode("utf-8", errors="replace"))
+            finally:
+                events.put(None)
+
+        reader = threading.Thread(target=_pump, daemon=True)
+        reader.start()
 
         try:
-            assert process.stdout is not None
-            while time.time() - start_time < timeout:
-                if process.poll() is not None:
-                    remaining = process.stdout.read()
-                    if remaining:
-                        buffer += remaining.decode("utf-8", errors="replace")
-                    for line in buffer.splitlines():
-                        verdict = parse_stream_event(line, clean_name, state)
-                        if verdict is not None:
-                            return verdict
+            while True:
+                remaining_time = deadline - time.time()
+                if remaining_time <= 0:
                     break
-
-                ready, _, _ = select.select([process.stdout], [], [], 0.5)
-                if not ready:
+                try:
+                    line = events.get(timeout=min(0.5, remaining_time))
+                except queue.Empty:
+                    if process.poll() is not None and events.empty():
+                        break
                     continue
-
-                chunk = os.read(process.stdout.fileno(), 8192)
-                if not chunk:
+                if line is None:
                     break
-                buffer += chunk.decode("utf-8", errors="replace")
-
-                while "\n" in buffer:
-                    line, buffer = buffer.split("\n", 1)
-                    verdict = parse_stream_event(line, clean_name, state)
-                    if verdict is not None:
-                        return verdict
+                verdict = parse_stream_event(line, clean_name, state)
+                if verdict is not None:
+                    return verdict
         finally:
             if process.poll() is None:
                 process.kill()
@@ -492,7 +520,11 @@ def _command_available(executable: str) -> bool:
     if shutil.which(executable) is not None:
         return True
     candidate = Path(executable)
-    return candidate.is_file() and os.access(candidate, os.X_OK)
+    if not candidate.is_file():
+        return False
+    if os.name == "nt" and candidate.suffix.lower() in {".py", ".pyw"}:
+        return True
+    return os.access(candidate, os.X_OK)
 
 
 def main() -> int:
@@ -509,7 +541,7 @@ def main() -> int:
     parser.add_argument(
         "--router-cmd",
         default=None,
-        help="Host-agnostic command receiving SKILL_NAME/SKILL_DESCRIPTION/SKILL_PATH/TRIGGER_QUERY env vars",
+        help="Host-agnostic command receiving SKILL_NAME/SKILL_DESCRIPTION/SKILL_PATH/TRIGGER_QUERY env vars (JSON argv list or shell string)",
     )
     parser.add_argument("--router-bin", default="claude", help="Router CLI executable for built-in claude adapter")
     parser.add_argument("--holdout", type=float, default=0.4, help="Held-out test fraction (default: 0.4)")
@@ -558,7 +590,7 @@ def main() -> int:
         if not args.router_cmd:
             print("error: --adapter custom requires --router-cmd", file=sys.stderr)
             return 2
-        argv = shlex.split(args.router_cmd)
+        argv = _split_router_cmd(args.router_cmd)
         if not argv or not _command_available(argv[0]):
             notice = {
                 "error": "router_cli_unavailable",
@@ -661,5 +693,14 @@ def main() -> int:
     return 0
 
 
+def _configure_utf8_stdio():
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 if __name__ == "__main__":
+    _configure_utf8_stdio()
     raise SystemExit(main())

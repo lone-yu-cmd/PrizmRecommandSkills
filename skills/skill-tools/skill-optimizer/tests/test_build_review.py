@@ -266,8 +266,8 @@ class TestRenderingAndCLI(unittest.TestCase):
             res_missing = subprocess.run(
                 [sys.executable, str(script), str(root / "missing")],
                 capture_output=True,
-                text=True,
-            )
+                text=True, encoding="utf-8", errors="replace"
+             )
             self.assertEqual(res_missing.returncode, 2)
 
             empty = root / "empty"
@@ -275,8 +275,8 @@ class TestRenderingAndCLI(unittest.TestCase):
             res_empty = subprocess.run(
                 [sys.executable, str(script), str(empty)],
                 capture_output=True,
-                text=True,
-            )
+                text=True, encoding="utf-8", errors="replace"
+             )
             self.assertEqual(res_empty.returncode, 2)
 
             iter1 = root / "my-skill" / "iteration-1"
@@ -320,8 +320,8 @@ class TestRenderingAndCLI(unittest.TestCase):
                     str(out_html),
                 ],
                 capture_output=True,
-                text=True,
-            )
+                text=True, encoding="utf-8", errors="replace"
+             )
             self.assertEqual(res_ok.returncode, 0, res_ok.stderr)
             self.assertIn("(1 cases, 1 runs)", res_ok.stdout)
             rendered = out_html.read_text(encoding="utf-8")

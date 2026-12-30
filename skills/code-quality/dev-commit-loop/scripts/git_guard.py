@@ -467,5 +467,14 @@ def main():
     sys.exit(args.func(args))
 
 
+def _configure_utf8_stdio():
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 if __name__ == "__main__":
+    _configure_utf8_stdio()
     main()

@@ -23,12 +23,12 @@ def run_gate(payload, state_file=None):
     cmd = [sys.executable, "-B", str(GATE)]
     if state_file is not None:
         cmd.extend(["--state-file", str(state_file)])
-    proc = subprocess.run(cmd, input=json.dumps(payload), capture_output=True, text=True)
+    proc = subprocess.run(cmd, input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", errors="replace")
     return proc.returncode, (json.loads(proc.stdout) if proc.stdout.strip() else None)
 
 
 def run_guard(*args):
-    proc = subprocess.run([sys.executable, "-B", str(GUARD), *args], capture_output=True, text=True)
+    proc = subprocess.run([sys.executable, "-B", str(GUARD), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return proc.returncode, (json.loads(proc.stdout) if proc.stdout.strip() else None)
 
 
@@ -38,8 +38,8 @@ def git(repo, *args):
         cwd=str(repo),
         capture_output=True,
         text=True,
-        check=True,
-    )
+        check=True, encoding="utf-8", errors="replace"
+     )
     return proc.stdout.strip()
 
 

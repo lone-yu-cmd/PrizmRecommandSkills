@@ -59,8 +59,8 @@ def run(cmd: list[str], timeout: int = 300) -> subprocess.CompletedProcess[str]:
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        timeout=timeout,
-    )
+        timeout=timeout, encoding="utf-8", errors="replace"
+     )
 
 
 def normalize_url(url: str) -> str:
@@ -137,16 +137,16 @@ def probe(
         cookies_file=cookies_file,
     )
     proc = run(cmd, timeout=90)
-    err = (proc.stderr or "") + (proc.stdout or "")
+    stderr = (proc.stderr or "").strip()
     if proc.returncode != 0:
-        return None, err
-    line = (proc.stdout or "").strip().splitlines()
-    if not line:
-        return None, err or "empty yt-dlp json"
+        return None, ((stderr + (proc.stdout or "")).strip())
+    lines = (proc.stdout or "").strip().splitlines()
+    if not lines:
+        return None, stderr or "empty yt-dlp json"
     try:
-        return json.loads(line[0]), err
+        return json.loads(lines[0]), stderr
     except json.JSONDecodeError:
-        return None, err or "invalid yt-dlp json"
+        return None, stderr or "invalid yt-dlp json"
 
 
 def needs_cookies(err: str) -> bool:
@@ -558,7 +558,16 @@ def main() -> int:
     return 0
 
 
+def _configure_utf8_stdio():
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 if __name__ == "__main__":
+    _configure_utf8_stdio()
     try:
         raise SystemExit(main())
     except KeyboardInterrupt:

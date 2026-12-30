@@ -48,7 +48,7 @@ test('vendorPath resolves inside scripts/vendor', () => {
   );
 });
 
-test('installedVersion handles executable, failing executable, and missing binary', async () => {
+test('installedVersion handles executable, failing executable, and missing binary', { skip: process.platform === 'win32' ? 'POSIX shell stubs are not directly executable on Windows' : false }, async () => {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ensure-runtime-ver-'));
   try {
     const okBin = path.join(tempDir, 'fake-ytdlp-ok.sh');

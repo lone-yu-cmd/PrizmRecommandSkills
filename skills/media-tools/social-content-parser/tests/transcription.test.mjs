@@ -19,8 +19,12 @@ const SIBLING_TRANSCRIBER = path.resolve(
   'transcribe_media.py'
 );
 
-test('discovers video-to-text as a sibling skill', async () => {
-  await fs.access(SIBLING_TRANSCRIBER);
+test('discovers video-to-text as a sibling skill', async (t) => {
+  try {
+    await fs.access(SIBLING_TRANSCRIBER);
+  } catch {
+    t.skip('companion video-to-text skill is not installed as a sibling');
+  }
 });
 
 function run(command, args, options = {}) {
@@ -88,7 +92,7 @@ test('uses direct URL transcription by default when requested', async () => {
       'args = sys.argv[1:]',
       'pathlib.Path(os.environ["CAPTURE_ARGS"]).write_text(json.dumps(args), encoding="utf-8")',
       'output = pathlib.Path(args[args.index("--output") + 1])',
-      'output.write_text("fixture transcript\\n", encoding="utf-8")'
+      'output.write_text("fixture transcript\\n", encoding="utf-8", newline="\\n")'
     ].join('\n'));
 
     const result = await run(process.execPath, [

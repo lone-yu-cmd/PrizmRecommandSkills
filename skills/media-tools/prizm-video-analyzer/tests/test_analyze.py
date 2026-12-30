@@ -297,10 +297,11 @@ class TestMockedSystemAndSubprocessFunctions(unittest.TestCase):
         fake_mod = types.ModuleType("faster_whisper")
         fake_mod.WhisperModel = FakeWhisperModel
         with mock.patch.dict(sys.modules, {"faster_whisper": fake_mod}):
-            text = analyze.transcribe(Path("/tmp/audio.m4a"), "small", "zh")
+            audio_path = Path("/tmp/audio.m4a")
+            text = analyze.transcribe(audio_path, "small", "zh")
         self.assertEqual(text, "first line\nsecond")
         self.assertEqual(recorded["init"], ("small", "auto", "auto"))
-        self.assertEqual(recorded["call"], ("/tmp/audio.m4a", {"language": "zh"}))
+        self.assertEqual(recorded["call"], (str(audio_path), {"language": "zh"}))
 
         # Blank segments yield None
         class EmptyWhisperModel(FakeWhisperModel):

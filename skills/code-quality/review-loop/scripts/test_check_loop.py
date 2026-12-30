@@ -19,7 +19,7 @@ GATE = Path(__file__).with_name("check_loop.py")
 
 def call(payload):
     result = subprocess.run(
-        [sys.executable, "-B", str(GATE)], input=json.dumps(payload), capture_output=True, text=True
+        [sys.executable, "-B", str(GATE)], input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
     return result.returncode, (json.loads(result.stdout) if result.stdout.strip() else None)
 
@@ -266,7 +266,7 @@ def main():
         failures += 0 if ok else 1
 
     result = subprocess.run(
-        [sys.executable, "-B", str(GATE)], input="{not json", capture_output=True, text=True
+        [sys.executable, "-B", str(GATE)], input="{not json", capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
     output = json.loads(result.stdout)
     ok = result.returncode == 1 and output["endLoop"] is False and output["verdict"] is None
@@ -301,8 +301,8 @@ def main():
             [sys.executable, "-B", str(GATE), "--state-file", str(state_file)],
             input=json.dumps(state_payload),
             capture_output=True,
-            text=True,
-        )
+            text=True, encoding="utf-8", errors="replace"
+         )
         state_out = json.loads(state_run.stdout)
         persisted = json.loads(state_file.read_text(encoding="utf-8"))
         state_ok = (

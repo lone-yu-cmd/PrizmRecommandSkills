@@ -14,3 +14,6 @@ __pycache__/
 !.prizmkit/rules/
 .prizmkit/rules/builtin/
 !.prizmkit/project-brief.md
+
+# per-platform runtime binaries downloaded by ensure_runtime.mjs
+skills/media-tools/social-content-parser/scripts/vendor/yt-dlp.exe

@@ -254,8 +254,8 @@ class TestAggregateBenchmark(unittest.TestCase):
             res_missing = subprocess.run(
                 [sys.executable, str(script), str(missing)],
                 capture_output=True,
-                text=True,
-            )
+                text=True, encoding="utf-8", errors="replace"
+             )
             self.assertEqual(res_missing.returncode, 1)
             self.assertIn("Directory not found", res_missing.stdout)
 
@@ -277,8 +277,8 @@ class TestAggregateBenchmark(unittest.TestCase):
                     str(out_json),
                 ],
                 capture_output=True,
-                text=True,
-            )
+                text=True, encoding="utf-8", errors="replace"
+             )
             self.assertEqual(res_ok.returncode, 0, res_ok.stderr)
             self.assertTrue(out_json.is_file())
             self.assertTrue(out_json.with_suffix(".md").is_file())

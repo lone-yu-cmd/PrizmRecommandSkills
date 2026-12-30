@@ -1,6 +1,7 @@
 """Select a small design brief from the local reference library. No model or network."""
 import argparse
 import re
+import sys
 from pathlib import Path
 
 REF = Path(__file__).resolve().parents[1] / "references"
@@ -38,7 +39,16 @@ def select(mode, context):
                          (REF / ref).read_text(encoding="utf-8").strip()])
 
 
+def _configure_utf8_stdio():
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 if __name__ == "__main__":
+    _configure_utf8_stdio()
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--mode", choices=MODES, default="critique")
     cli.add_argument("--context", choices=CONTEXTS, default="general")
