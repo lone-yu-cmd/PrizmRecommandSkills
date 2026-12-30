@@ -362,6 +362,33 @@ def test_gate_contracts():
         if rc != 0 or out["endLoop"] or saved["novelty_history"] != [1]:
             failures.append(f"[gate-state] persistence failed: rc={rc}, out={out}, saved={saved}")
 
+    # Test strict UTF-8 stdin decoding with Chinese payload and rejection of invalid UTF-8 bytes
+    zh_payload = make_payload(
+        "src/中文模块.py:12 | defect | 中文空指针风险",
+        accepted=1,
+        settled_claims=["src/旧.py:1 | consistency | 命名规范 | withdrawn: 已有约定"],
+    )
+    zh_proc = subprocess.run(
+        [sys.executable, "-B", str(GATE)],
+        input=json.dumps(zh_payload, ensure_ascii=False).encode("utf-8"),
+        capture_output=True,
+    )
+    zh_out = json.loads(zh_proc.stdout.decode("utf-8")) if zh_proc.stdout.strip() else None
+    if (
+        zh_proc.returncode != 0
+        or zh_out is None
+        or zh_out["settled_claims"] != ["src/旧.py:1 | consistency | 命名规范 | withdrawn: 已有约定"]
+    ):
+        failures.append(f"[gate-utf8] Chinese UTF-8 stdin roundtrip failed: rc={zh_proc.returncode}, out={zh_out}")
+
+    bad_utf8_proc = subprocess.run(
+        [sys.executable, "-B", str(GATE)],
+        input=b'{"reviewer_result": "\xff\xfe"}',
+        capture_output=True,
+    )
+    if bad_utf8_proc.returncode != 1:
+        failures.append(f"[gate-utf8] invalid UTF-8 bytes should exit 1, got rc={bad_utf8_proc.returncode}")
+
     return failures
 
 
@@ -388,11 +415,13 @@ def test_git_guard():
 
         # 2. Mode A with pre-existing unrelated dirty file (untouched by loop)
         (repo / "wip.txt").write_text("user wip\n", encoding="utf-8")
+        (repo / "sub").mkdir()
+        (repo / "sub" / "nested.txt").write_text("nested wip\n", encoding="utf-8")
         rc, snap = run_guard("snapshot", "--repo", str(repo), "--out", str(snap_file))
-        if rc != 0 or snap["dirtyCount"] != 1:
+        if rc != 0 or snap["dirtyCount"] != 2:
             failures.append(f"[guard] snapshot failed: {snap}")
 
-        # Loop creates a new code file without touching wip.txt
+        # Loop creates a new code file without touching wip.txt or sub/nested.txt
         (repo / "feature.py").write_text("def run(): return True\n", encoding="utf-8")
         rc, pre = run_guard(
             "preflight",
@@ -413,10 +442,32 @@ def test_git_guard():
             or pre["needs_overlap_confirmation"]
             or pre["docs_only"]
             or pre["filesToStage"] != ["feature.py"]
-            or pre["excludedPreexistingDirty"] != ["wip.txt"]
+            or sorted(pre["excludedPreexistingDirty"]) != ["sub/nested.txt", "wip.txt"]
             or not pre["has_changes_to_commit"]
         ):
             failures.append(f"[guard] Mode A scoped staging failed: {pre}")
+
+        # 2b. Windows backslash in --touched-file normalizes to POSIX git path
+        rc, pre_win_touched = run_guard(
+            "preflight",
+            "--repo",
+            str(repo),
+            "--mode",
+            "A",
+            "--preexisting-snapshot",
+            str(snap_file),
+            "--touched-file",
+            r".\sub\nested.txt",
+        )
+        if (
+            rc != 0
+            or not pre_win_touched["needs_overlap_confirmation"]
+            or "sub/nested.txt" not in pre_win_touched["dirtyOverlap"]
+        ):
+            failures.append(f"[guard] Windows backslash --touched-file normalization failed: {pre_win_touched}")
+
+        (repo / "sub" / "nested.txt").unlink()
+        (repo / "sub").rmdir()
 
         # 3. Mode A dirty overlap separates confirmable overlap from hard git_safety_ok
         (repo / "wip.txt").write_text("user wip + loop edit\n", encoding="utf-8")

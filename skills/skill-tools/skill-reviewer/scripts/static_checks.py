@@ -436,6 +436,47 @@ def _extract_non_template_text(body: str) -> str:
     return "\n".join(kept)
 
 
+def _check_shell_executable(path: Path, rel: str) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Verify POSIX +x on .sh scripts; on Windows inspect git index 100755 or report explicit skip."""
+    if os.name != "nt":
+        if not os.access(path, os.X_OK):
+            return {"path": rel, "issue": "missing execute bit (+x)"}, None
+        return None, None
+
+    try:
+        proc = subprocess.run(
+            ["git", "ls-files", "-s", "--", path.name],
+            cwd=str(path.parent),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+        )
+    except Exception as exc:
+        return None, {
+            "path": rel,
+            "check": "shell-execute-bit",
+            "reason": f"Windows cannot verify POSIX +x (git unavailable: {exc}); verify mode 100755 on POSIX",
+        }
+
+    if proc.returncode == 0 and proc.stdout.strip():
+        mode = proc.stdout.strip().splitlines()[0].split()[0]
+        if mode == "100755":
+            return None, None
+        return {
+            "path": rel,
+            "issue": f"missing execute bit (+x) in git index (mode {mode}; run: git update-index --chmod=+x {rel})",
+        }, None
+
+    reason = (
+        "untracked .sh file on Windows (stage and set 100755 via git update-index --chmod=+x)"
+        if proc.returncode == 0
+        else "non-git directory on Windows (os.X_OK is always true; verify +x on POSIX or git mode 100755)"
+    )
+    return None, {"path": rel, "check": "shell-execute-bit", "reason": reason}
+
+
 def check_resources(skill_dir: Path, skill_body: str) -> dict[str, Any]:
     active_body = _extract_non_template_text(skill_body)
     mentioned_paths = sorted(set(REF_PATH_RE.findall(active_body)))
@@ -446,6 +487,7 @@ def check_resources(skill_dir: Path, skill_body: str) -> dict[str, Any]:
     oversized_no_toc: list[dict[str, Any]] = []
     broken_toc_anchors: list[dict[str, Any]] = []
     script_issues: list[dict[str, Any]] = []
+    platform_skipped_checks: list[dict[str, Any]] = []
     script_flags: dict[str, list[str]] = {}
     safety_hits: list[dict[str, Any]] = []
 
@@ -502,8 +544,12 @@ def check_resources(skill_dir: Path, skill_body: str) -> dict[str, Any]:
                         broken_toc_anchors.append({"path": rel, "missing_anchors": missing})
 
             if sub == "scripts":
-                if path.suffix == ".sh" and not os.access(path, os.X_OK):
-                    script_issues.append({"path": rel, "issue": "missing execute bit (+x)"})
+                if path.suffix == ".sh":
+                    issue, skipped = _check_shell_executable(path, rel)
+                    if issue is not None:
+                        script_issues.append(issue)
+                    if skipped is not None:
+                        platform_skipped_checks.append(skipped)
                 if path.suffix == ".py" and is_text:
                     try:
                         ast.parse(content, filename=str(path))
@@ -583,6 +629,7 @@ def check_resources(skill_dir: Path, skill_body: str) -> dict[str, Any]:
         "orphan_agents": orphan_agents,
         "orphan_scripts_or_assets": orphan_scripts_assets,
         "script_issues": script_issues,
+        "platform_skipped_checks": platform_skipped_checks,
         "script_argparse_flags": script_flags,
         "doc_flags_absent_from_argparse": doc_flag_mismatches,
         "evals": evals_info,

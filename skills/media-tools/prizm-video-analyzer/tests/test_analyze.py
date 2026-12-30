@@ -30,8 +30,10 @@ class TestPureHelpers(unittest.TestCase):
         # All TRACKING_KEYS stripped
         all_tracking = "https://example.com/v?" + "&".join(f"{k}=val" for k in sorted(analyze.TRACKING_KEYS))
         self.assertEqual(analyze.normalize_url(all_tracking), "https://example.com/v")
-        # Local or scheme-less path returned unchanged
+        # Local or scheme-less path returned unchanged (including Windows drive paths)
         self.assertEqual(analyze.normalize_url("videos/demo.mp4"), "videos/demo.mp4")
+        self.assertEqual(analyze.normalize_url(r"C:\Videos\demo.mp4"), r"C:\Videos\demo.mp4")
+        self.assertEqual(analyze.normalize_url("D:/Videos/demo.mp4"), "D:/Videos/demo.mp4")
 
     def test_detect_platform(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -40,6 +42,8 @@ class TestPureHelpers(unittest.TestCase):
             self.assertEqual(analyze.detect_platform(str(local_file)), "local")
 
         self.assertEqual(analyze.detect_platform("/nonexistent/local.mp4"), "local")
+        self.assertEqual(analyze.detect_platform(r"C:\nonexistent\clip.mp4"), "local")
+        self.assertEqual(analyze.detect_platform("D:/nonexistent/clip.mp4"), "local")
         self.assertEqual(analyze.detect_platform("https://www.bilibili.com/video/BV1xx411c7mD"), "bilibili")
         self.assertEqual(analyze.detect_platform("https://b23.tv/abc123"), "bilibili")
         self.assertEqual(analyze.detect_platform("BV1xx411c7mD"), "bilibili")

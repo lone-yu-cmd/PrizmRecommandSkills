@@ -424,7 +424,7 @@ def main():
 
     # Write benchmark.json
     with open(output_json, "w", encoding="utf-8") as f:
-        json.dump(benchmark, f, indent=2)
+        json.dump(benchmark, f, indent=2, ensure_ascii=False)
     print(f"Generated: {output_json}")
 
     # Write benchmark.md

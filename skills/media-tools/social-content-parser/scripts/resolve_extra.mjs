@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { vendorPath } from './ensure_runtime.mjs';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36';
 
@@ -64,8 +65,7 @@ function run(command, args, timeoutMs) {
 }
 
 function vendorYtDlp() {
-  const name = process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp';
-  return path.join(path.dirname(fileURLToPath(import.meta.url)), 'vendor', name);
+  return vendorPath();
 }
 
 async function ytdlpBin() {

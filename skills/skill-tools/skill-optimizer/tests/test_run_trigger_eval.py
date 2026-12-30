@@ -6,8 +6,10 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -365,6 +367,201 @@ print(json.dumps({"triggered": "trigger" in query}))
         self.assertFalse(run_trigger_eval.parse_custom_router_output("0\n"))
         with self.assertRaises(ValueError):
             run_trigger_eval.parse_custom_router_output("maybe")
+
+    def test_evaluate_queries_errors_never_falsely_pass_negatives(self):
+        queries = [
+            {"query": "negative query that crashes", "should_trigger": False},
+            {"query": "positive query that crashes", "should_trigger": True},
+            {"query": "clean negative query", "should_trigger": False},
+        ]
+
+        def flaky_runner(query, *_args, **_kwargs):
+            if "crashes" in query:
+                raise RuntimeError("boom: router failed to launch")
+            return False
+
+        report = run_trigger_eval.evaluate_queries(
+            queries,
+            skill_name="demo",
+            description="desc",
+            runs_per_query=2,
+            threshold=0.5,
+            workers=1,
+            runner=flaky_runner,
+        )
+        by_q = {r["query"]: r for r in report["results"]}
+        # Negative query with launch errors must NEVER silently pass as False
+        self.assertFalse(by_q["negative query that crashes"]["pass"])
+        self.assertEqual(by_q["negative query that crashes"]["status"], "error")
+        self.assertEqual(by_q["negative query that crashes"]["errors"], 2)
+        self.assertEqual(by_q["negative query that crashes"]["completed_runs"], 0)
+        self.assertIsNone(by_q["negative query that crashes"]["trigger_rate"])
+        self.assertIn("RuntimeError", by_q["negative query that crashes"]["error_messages"][0])
+
+        self.assertFalse(by_q["positive query that crashes"]["pass"])
+        self.assertEqual(by_q["positive query that crashes"]["status"], "error")
+
+        # Clean negative query still passes normally
+        self.assertTrue(by_q["clean negative query"]["pass"])
+        self.assertEqual(report["summary"]["passed"], 1)
+        self.assertEqual(report["summary"]["failed"], 2)
+        self.assertEqual(report["summary"]["errored"], 2)
+        self.assertEqual(report["summary"]["run_errors"], 4)
+
+    def test_cli_surfaces_router_errors_with_nonzero_exit_and_report(self):
+        script = SCRIPTS_DIR / "run_trigger_eval.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill_dir = root / "demo-skill"
+            skill_dir.mkdir()
+            (skill_dir / "SKILL.md").write_text(
+                '---\nname: "demo-skill"\ndescription: "Test error surfacing."\n---\nBody\n',
+                encoding="utf-8",
+            )
+            eval_path = root / "queries.json"
+            eval_path.write_text(
+                json.dumps([
+                    {"query": "neg 1", "should_trigger": False},
+                    {"query": "neg 2", "should_trigger": False},
+                ]),
+                encoding="utf-8",
+            )
+            failing_router = root / "failing_router.py"
+            failing_router.write_text(
+                "#!/usr/bin/env python3\nimport sys\nsys.stderr.write('boom\\n')\nsys.exit(42)\n",
+                encoding="utf-8",
+            )
+            os.chmod(failing_router, 0o755)
+            out_json = root / "err-report.json"
+
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    str(script),
+                    "--eval-set",
+                    str(eval_path),
+                    "--skill-path",
+                    str(skill_dir),
+                    "--project-root",
+                    str(root),
+                    "--router-cmd",
+                    json.dumps([sys.executable, str(failing_router)]),
+                    "--runs",
+                    "1",
+                    "--workers",
+                    "1",
+                    "-o",
+                    str(out_json),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            self.assertEqual(res.returncode, 1)
+            report = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "error")
+            self.assertTrue(report["has_errors"])
+            self.assertEqual(report["train"]["summary"]["passed"], 0)
+            self.assertGreater(report["train"]["summary"]["run_errors"], 0)
+
+    def test_timeout_terminates_process_tree_and_reclaims_reader(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            child_pid_file = root / "child.pid"
+            # Spawn a child process that inherits stdout and sleeps so orphan detection works
+            hang_stub = root / "hang_claude.py"
+            hang_stub.write_text(
+                f"""#!/usr/bin/env python3
+import subprocess, sys, time
+from pathlib import Path
+
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+Path({str(child_pid_file)!r}).write_text(str(child.pid), encoding="utf-8")
+time.sleep(60)
+""",
+                encoding="utf-8",
+            )
+            os.chmod(hang_stub, 0o755)
+
+            started = time.monotonic()
+            with self.assertRaises(subprocess.TimeoutExpired):
+                run_trigger_eval.run_single_query(
+                    query="hang please",
+                    skill_name="demo",
+                    description="desc",
+                    timeout=1,
+                    project_root=root,
+                    router_bin=str(hang_stub),
+                )
+            elapsed = time.monotonic() - started
+            # Must not hang waiting for 60s child
+            self.assertLess(elapsed, 10.0)
+            # Temp command file must still be cleaned up
+            self.assertEqual(list((root / ".claude" / "commands").glob("*.md")), [])
+
+            # Verify child process was also terminated if it had started before timeout
+            if child_pid_file.is_file():
+                child_pid = int(child_pid_file.read_text(encoding="utf-8").strip())
+                time.sleep(0.2)
+                if os.name == "nt":
+                    check = subprocess.run(
+                        ["tasklist", "/FI", f"PID eq {child_pid}", "/NH"],
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                    )
+                    self.assertNotIn(str(child_pid), check.stdout)
+                else:
+                    with self.assertRaises(ProcessLookupError):
+                        os.kill(child_pid, 0)
+
+    def test_shutil_which_resolves_windows_cmd_wrapper_and_posix_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            if os.name == "nt":
+                wrapper = root / "my_custom_router.cmd"
+                wrapper.write_text(
+                    '@echo off\r\necho {"triggered": true}\r\n',
+                    encoding="utf-8",
+                )
+                with mock.patch.dict(os.environ, {"PATH": str(root) + os.pathsep + os.environ.get("PATH", "")}):
+                    self.assertTrue(run_trigger_eval._command_available("my_custom_router"))
+                    prepared = run_trigger_eval._prepare_command(["my_custom_router"])
+                    self.assertTrue(prepared[0].lower().endswith(".cmd"))
+                    triggered = run_trigger_eval.run_custom_router_query(
+                        query="trigger test",
+                        skill_name="demo",
+                        description="desc",
+                        timeout=10,
+                        project_root=root,
+                        router_cmd="my_custom_router",
+                    )
+                    self.assertTrue(triggered)
+            else:
+                wrapper = root / "my_custom_router"
+                wrapper.write_text('#!/bin/sh\necho \'{"triggered": true}\'\n', encoding="utf-8")
+                os.chmod(wrapper, 0o755)
+                with mock.patch.dict(os.environ, {"PATH": str(root) + os.pathsep + os.environ.get("PATH", "")}):
+                    self.assertTrue(run_trigger_eval._command_available("my_custom_router"))
+                    triggered = run_trigger_eval.run_custom_router_query(
+                        query="trigger test",
+                        skill_name="demo",
+                        description="desc",
+                        timeout=10,
+                        project_root=root,
+                        router_cmd="my_custom_router",
+                    )
+                    self.assertTrue(triggered)
+
+            # Mock POSIX branch explicitly so posix path is verified on Windows too
+            with mock.patch.object(run_trigger_eval.os, "name", "posix"), \
+                 mock.patch.object(run_trigger_eval.shutil, "which", return_value="/usr/local/bin/claude"):
+                self.assertEqual(
+                    run_trigger_eval._prepare_command(["claude", "-p", "hi"]),
+                    ["/usr/local/bin/claude", "-p", "hi"],
+                )
 
 
 if __name__ == "__main__":

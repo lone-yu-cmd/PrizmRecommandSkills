@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { realpathSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -1166,10 +1167,67 @@ function transcriberArgs(args, scriptPath, sourceFlag, sourceValue, outputPath) 
   return commandArgs;
 }
 
+function isWindowsStorePythonPlaceholder(filePath) {
+  return /[\\/]Microsoft[\\/]WindowsApps[\\/]/i.test(String(filePath || ''));
+}
+
+function probePythonCandidate(candidate, { env = process.env } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(
+      candidate.command,
+      [...candidate.prefixArgs, '-c', 'import sys; sys.exit(1) if sys.version_info[0] < 3 else print(sys.executable)'],
+      { env, stdio: ['ignore', 'pipe', 'ignore'] }
+    );
+    let stdout = '';
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch {}
+      resolve('');
+    }, 5000);
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.on('error', () => {
+      clearTimeout(timer);
+      resolve('');
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      resolve(code === 0 ? stdout.trim() : '');
+    });
+  });
+}
+
+async function resolvePythonCommand(options = {}) {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? process.platform;
+  const probeFn = options.probeFn ?? probePythonCandidate;
+  const candidates = [];
+  if (env.PYTHON && env.PYTHON.trim()) {
+    candidates.push({ command: env.PYTHON.trim(), prefixArgs: [] });
+  }
+  candidates.push({ command: 'python3', prefixArgs: [] });
+  candidates.push({ command: 'python', prefixArgs: [] });
+  if (platform === 'win32') {
+    candidates.push({ command: 'py', prefixArgs: ['-3'] });
+  }
+
+  for (const candidate of candidates) {
+    if (platform === 'win32' && isWindowsStorePythonPlaceholder(candidate.command)) {
+      continue;
+    }
+    const executable = await probeFn(candidate, { env, platform });
+    if (!executable) continue;
+    if (platform === 'win32' && isWindowsStorePythonPlaceholder(executable)) {
+      continue;
+    }
+    return { command: candidate.command, prefixArgs: candidate.prefixArgs, executable };
+  }
+  throw new Error('Python 3 interpreter not found (tried PYTHON, python3, python, py -3)');
+}
+
 async function runTranscriber(args, scriptPath, sourceFlag, sourceValue, outputPath, cwd) {
   const commandArgs = transcriberArgs(args, scriptPath, sourceFlag, sourceValue, outputPath);
+  const pythonCmd = await resolvePythonCommand();
   try {
-    await runProcess(process.env.PYTHON || 'python3', commandArgs, cwd);
+    await runProcess(pythonCmd.command, [...pythonCmd.prefixArgs, ...commandArgs], cwd);
   } catch (err) {
     if (sourceFlag === '--url' && err?.stderr) {
       err.stderr = err.stderr.split(sourceValue).join('[media-url]');
@@ -1540,7 +1598,25 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err?.stack || String(err));
-  process.exit(1);
-});
+function isMain() {
+  if (!process.argv[1]) return false;
+  const selfPath = fileURLToPath(import.meta.url);
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(selfPath);
+  } catch {
+    return path.resolve(process.argv[1]) === selfPath;
+  }
+}
+
+export {
+  findVideoToTextScript,
+  isWindowsStorePythonPlaceholder,
+  resolvePythonCommand
+};
+
+if (isMain()) {
+  main().catch((err) => {
+    console.error(err?.stack || String(err));
+    process.exit(1);
+  });
+}

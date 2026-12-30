@@ -124,3 +124,6 @@ Report concisely in the user's language, mapping each modified file back to the 
 ## Resources
 
 - `references/rewrite-and-routing-rules.md` — root-cause routing matrix (reusable skill vs project doc vs `AGENTS.md`/`CLAUDE.md` vs unlocatable), clean-slate rewrite vs anti-overfitting examples, and symlink/global-copy handling patterns. Load in `§Step 2 — Locate Root Causes and Verify Real Paths` when routing ambiguous corrections or rewriting multi-branch skill rules.
+- `design.md` — design philosophy and guardrails. Read before and after reviewing, optimizing, or modifying this skill; do not load during routine execution.
+
+**Windows PowerShell 5.1 notes**: Where `realpath`/`readlink` are unavailable, resolve symlink or junction targets via `(Get-Item <path>).ResolvedTarget` or `python -c "import os; print(os.path.realpath(r'<path>'))"`, avoid `&&`/`<<EOF` (use `;` and `$LASTEXITCODE`), and use `curl.exe` instead of PowerShell's `curl` alias if invoking curl.

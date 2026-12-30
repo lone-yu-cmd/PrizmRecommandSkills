@@ -47,7 +47,7 @@ Run this once on a machine before the first parse. YouTube, Instagram, Zhihu, Pe
 node scripts/ensure_runtime.mjs
 ```
 
-The script checks that `node` is on `PATH`, then installs the official standalone `yt-dlp` at `scripts/vendor/yt-dlp` (`yt-dlp.exe` on Windows). Later parses use that file before `YT_DLP` or `~/.local/bin/yt-dlp`. Run it again safely when the binary already executes.
+The script checks that `node` is on `PATH`, then installs the official standalone `yt-dlp` at `scripts/vendor/yt-dlp` on macOS (`yt-dlp.exe` on Windows, `yt-dlp_linux*` on Linux so the tracked macOS binary is never overwritten). Later parses use that file before `YT_DLP` or `~/.local/bin/yt-dlp`. Run it again safely when the binary already executes.
 
 Read `references/platform-runtime.md` when preparing a parse, or when a platform fails because `yt-dlp`, Node, or a Chrome cookie is missing. That table says which platform needs which local tool. Chrome login cookies stay on the machine; the skill cannot pack them.
 
@@ -163,3 +163,8 @@ node scripts/parse_social.mjs --url "<share-url>" --transcribe --transcript-form
 - Do not transcribe unless the user asks or `--transcribe` is provided.
 - Treat `--transcribe` as authorization for one Tencent ASR task. Do not retry a submitted ASR task through another mode; automatic fallback is allowed only before task submission.
 - Preserve `raw.json` exactly for debugging and future schema changes.
+
+## Cross-Platform & Maintenance Notes
+
+- **Windows PowerShell 5.1**: Invoke `node scripts/parse_social.mjs ...` directly (do not run `scripts/parse_social.sh`), avoid `&&`/`<<EOF` (use `;` and `$LASTEXITCODE`), and use `curl.exe` rather than PowerShell's `curl` alias when inspecting URLs manually. For `--transcribe`, `parse_social.mjs` automatically probes `PYTHON` -> `python3` -> `python` -> `py -3` while skipping WindowsApps Store stubs. On Windows Chrome 127+ (App-Bound Encryption, ABE), if `yt-dlp --cookies-from-browser chrome` fails to decrypt cookies, export a Netscape `cookies.txt` file for manual `yt-dlp` fallback.
+- **Design philosophy (`design.md`)**: Read `design.md` before and after reviewing, optimizing, or modifying this skill; do not load it during routine parsing tasks.

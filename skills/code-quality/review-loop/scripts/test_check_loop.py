@@ -315,7 +315,36 @@ def main():
         print(("PASS" if state_ok else "FAIL"), "--state-file merges and persists loop state", "" if state_ok else state_out)
         failures += 0 if state_ok else 1
 
-    print(f"{len(CASES) + 2} cases, {failures} failure(s)")
+    # Strict UTF-8 Chinese stdin roundtrip & invalid UTF-8 byte rejection
+    zh_payload = claims(
+        "src/中文模块.py:10 | defect | 中文边界问题",
+        accepted=1,
+        settled_claims=["src/旧.py:1 | consistency | 命名 | withdrawn: 既有约定"],
+    )
+    zh_run = subprocess.run(
+        [sys.executable, "-B", str(GATE)],
+        input=json.dumps(zh_payload, ensure_ascii=False).encode("utf-8"),
+        capture_output=True,
+    )
+    zh_out = json.loads(zh_run.stdout.decode("utf-8")) if zh_run.stdout.strip() else None
+    zh_ok = (
+        zh_run.returncode == 0
+        and zh_out is not None
+        and zh_out["settled_claims"] == ["src/旧.py:1 | consistency | 命名 | withdrawn: 既有约定"]
+    )
+    print(("PASS" if zh_ok else "FAIL"), "strict UTF-8 Chinese stdin roundtrip", "" if zh_ok else zh_out)
+    failures += 0 if zh_ok else 1
+
+    bad_utf8 = subprocess.run(
+        [sys.executable, "-B", str(GATE)],
+        input=b'{"reviewer_result": "\xff\xfe"}',
+        capture_output=True,
+    )
+    bad_utf8_ok = bad_utf8.returncode == 1
+    print(("PASS" if bad_utf8_ok else "FAIL"), "invalid UTF-8 stdin bytes rejected strictly")
+    failures += 0 if bad_utf8_ok else 1
+
+    print(f"{len(CASES) + 4} cases, {failures} failure(s)")
     return 1 if failures else 0
 
 

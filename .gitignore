@@ -17,3 +17,4 @@ __pycache__/
 
 # per-platform runtime binaries downloaded by ensure_runtime.mjs
 skills/media-tools/social-content-parser/scripts/vendor/yt-dlp.exe
+skills/media-tools/social-content-parser/scripts/vendor/yt-dlp_linux*

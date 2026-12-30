@@ -36,7 +36,7 @@ python3 "$SKILL_DIR/scripts/analyze.py" "<VIDEO_URL>"
 - Python 3.10+
 - 没有平台字幕时：`pip install faster-whisper`（本地转写，免费）
 
-缺 `yt-dlp` 时：`brew install yt-dlp`。缺 `ffmpeg` 时：`brew install ffmpeg`。
+缺 `yt-dlp` 时：`brew install yt-dlp`（Windows：`winget install yt-dlp.yt-dlp`）。缺 `ffmpeg` 时：`brew install ffmpeg`（Windows：`winget install Gyan.FFmpeg`）。
 
 ## 工作流程
 
@@ -111,3 +111,7 @@ JSON 字段：
 抽帧不是可选装饰：这条链路上 B 站那条 RAG 片，10 种策略的名字主要写在板上。
 
 更细的站点坑见 `references/platforms.md`。
+
+**Windows PowerShell 5.1 提示**：若无 `python3` 可改用 `python` 或 `py -3`；可直接传入 Windows 盘符路径（如 `C:\videos\demo.mp4`）；避免使用 `&&` 与 `<<EOF`（用 `;` 与 `$LASTEXITCODE`）；清理工作目录可用 `Remove-Item -Recurse -Force <work_dir>`。Windows Chrome 127+ 启用了 App-Bound Encryption（ABE），若 `--cookies-from-browser chrome` 无法解密 Cookie，请导出 Netscape 格式 `cookies.txt` 并传 `--cookies <file>`。
+
+> 维护指针：仅在评审、优化或修改本 Skill 时于改前/改后通读 `design.md`；日常执行视频分析任务时不加载 `design.md`。

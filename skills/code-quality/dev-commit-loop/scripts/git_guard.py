@@ -146,6 +146,14 @@ def file_fingerprint(repo_root, rel_path):
     return hasher.hexdigest()
 
 
+def normalize_rel_path(path_str):
+    """Normalize caller-provided relative paths (including Windows backslashes) to git POSIX format."""
+    normalized = path_str.replace("\\", "/")
+    while normalized.startswith("./"):
+        normalized = normalized[2:]
+    return normalized
+
+
 def is_suspected_secret(rel_path):
     """Return True if path looks like an env file, private key, or credential store."""
     normalized = rel_path.replace("\\", "/")
@@ -360,7 +368,7 @@ def cmd_preflight(args):
             snap_data = json.loads(snap_path.read_text(encoding="utf-8"))
             preexisting = snap_data.get("files", {})
 
-    explicit_touched = set(args.touched_file or [])
+    explicit_touched = {normalize_rel_path(p) for p in (args.touched_file or [])}
     candidate_files = []
     excluded_preexisting = []
     preexisting_staged = []

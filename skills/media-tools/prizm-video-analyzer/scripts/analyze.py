@@ -63,7 +63,17 @@ def run(cmd: list[str], timeout: int = 300) -> subprocess.CompletedProcess[str]:
      )
 
 
+def _is_local_path(source: str) -> bool:
+    if source.startswith("/") or Path(source).is_absolute():
+        return True
+    if re.match(r"^[A-Za-z]:[\\/]", source):
+        return True
+    return Path(source).exists()
+
+
 def normalize_url(url: str) -> str:
+    if _is_local_path(url):
+        return url
     parts = urlsplit(url)
     if not parts.scheme:
         return url
@@ -77,7 +87,7 @@ def normalize_url(url: str) -> str:
 
 def detect_platform(source: str) -> str:
     s = source.lower()
-    if source.startswith("/") or Path(source).exists():
+    if _is_local_path(source):
         return "local"
     if "bilibili.com" in s or "b23.tv" in s or re.search(r"\bbv[a-z0-9]+", s, re.I):
         return "bilibili"
@@ -394,7 +404,7 @@ def result_payload(**kwargs):
 def main() -> int:
     args = parse_args()
     source = args.source
-    if not Path(source).exists():
+    if not _is_local_path(source):
         source = normalize_url(source)
     platform = detect_platform(source)
 
@@ -414,7 +424,7 @@ def main() -> int:
     if platform == "local":
         media = Path(source).expanduser().resolve()
         if not media.exists():
-            print(json.dumps({"error": f"file not found: {media}", "work_dir": str(work)}))
+            print(json.dumps({"error": f"file not found: {media}", "work_dir": str(work)}, ensure_ascii=False))
             return 1
         duration = media_duration(ffprobe, media)
         transcript = None
@@ -573,5 +583,5 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         raise SystemExit(130)
     except subprocess.TimeoutExpired:
-        print(json.dumps({"error": "timed out running yt-dlp or ffmpeg"}))
+        print(json.dumps({"error": "timed out running yt-dlp or ffmpeg"}, ensure_ascii=False))
         raise SystemExit(1)

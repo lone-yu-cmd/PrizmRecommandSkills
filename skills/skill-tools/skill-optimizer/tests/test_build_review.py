@@ -41,7 +41,7 @@ class TestLoaders(unittest.TestCase):
 
             out = cfg / "outputs"
             (out / "sub").mkdir(parents=True)
-            (out / "a_ok.md").write_text("# Title\nBody", encoding="utf-8")
+            (out / "a_ok.md").write_bytes(b"# Title\r\nBody")
             (out / "b_img.png").write_bytes(b"\x89PNG\r\n")
             (out / "c_doc.pdf").write_bytes(b"%PDF-1.4\n")
             (out / "d_sheet.xlsx").write_bytes(b"PK\x03\x04")

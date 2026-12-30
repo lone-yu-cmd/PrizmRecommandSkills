@@ -138,3 +138,6 @@ Keep reports actionable:
 
 - `scripts/static_checks.py` — pure-stdlib, read-only deterministic checker emitting JSON metrics (`python3 -B <this-skill>/scripts/static_checks.py "<target-skill-dir>" [--diff] [--base-ref REF]`). Run in `§Step 1 — Run deterministic checks and load the target`.
 - `references/audit-criteria.md` — per-dimension rubrics, thresholds, detection methods, and false-positive rules for all 19 dimensions. Load in `§Step 3 — Load the rubrics`.
+- `design.md` — design philosophy and guardrails. Read before and after reviewing, optimizing, or modifying this skill; do not load during routine audits.
+
+**Windows PowerShell 5.1 notes**: Use `python` or `py -3` if `python3` is absent and avoid `&&`/`<<EOF` (use `;` and `$LASTEXITCODE`). Because `os.X_OK` is always true on Windows, `static_checks.py` checks `.sh` execute bits via `git ls-files -s` (`100755`, fixable via `git update-index --chmod=+x <path>`) and explicitly emits `platform_skipped_checks` for untracked or non-git `.sh` files instead of silently passing.

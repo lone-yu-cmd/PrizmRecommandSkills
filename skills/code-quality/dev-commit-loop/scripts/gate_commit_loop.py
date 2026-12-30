@@ -589,7 +589,7 @@ def main():
 
     try:
         data = json.load(sys.stdin)
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         print(json.dumps(error_response(f"Invalid JSON input: {exc}")))
         sys.exit(1)
 
@@ -607,6 +607,10 @@ def main():
 
 
 def _configure_utf8_stdio():
+    try:
+        sys.stdin.reconfigure(encoding="utf-8", errors="strict")
+    except (AttributeError, ValueError):
+        pass
     for _stream in (sys.stdout, sys.stderr):
         try:
             _stream.reconfigure(encoding="utf-8", errors="replace")

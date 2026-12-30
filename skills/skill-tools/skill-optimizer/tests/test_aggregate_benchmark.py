@@ -285,6 +285,30 @@ class TestAggregateBenchmark(unittest.TestCase):
             parsed = json.loads(out_json.read_text(encoding="utf-8"))
             self.assertEqual(parsed["metadata"]["skill_name"], "cli-skill")
 
+            # Chinese UTF-8 JSON metadata & grading roundtrip
+            zh_bench = Path(tmp) / "zh_bench"
+            write_json(zh_bench / "eval-1" / "eval_metadata.json", {"eval_id": 1, "eval_name": "中文用例测试"})
+            write_json(
+                zh_bench / "eval-1" / "with_skill" / "run-1" / "grading.json",
+                {
+                    "summary": {"pass_rate": 1.0, "passed": 1, "failed": 0, "total": 1},
+                    "expectations": [{"text": "包含中文断言", "passed": True, "evidence": "验证通过"}],
+                },
+            )
+            zh_out = Path(tmp) / "zh_out" / "benchmark.json"
+            zh_out.parent.mkdir(parents=True)
+            res_zh = subprocess.run(
+                [sys.executable, str(script), str(zh_bench), "--skill-name", "中文技能", "-o", str(zh_out)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            self.assertEqual(res_zh.returncode, 0, res_zh.stderr)
+            zh_parsed = json.loads(zh_out.read_text(encoding="utf-8"))
+            self.assertEqual(zh_parsed["runs"][0]["eval_name"], "中文用例测试")
+            self.assertIn("中文技能", zh_out.with_suffix(".md").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

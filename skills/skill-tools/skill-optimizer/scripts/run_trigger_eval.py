@@ -14,6 +14,8 @@ Supports two live adapters:
 
 Exit codes:
     0 — evaluation succeeded and JSON report emitted
+    1 — one or more query runs errored (launch failure, timeout, non-zero exit,
+        or unparseable output); JSON report still emitted with error details
     2 — invalid arguments, malformed eval set, or unreadable SKILL.md
     3 — no live router command available (caller should pass --router-cmd or fall
         back to simulated description-only evaluation)
@@ -36,6 +38,7 @@ import random
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -46,6 +49,21 @@ from pathlib import Path
 from typing import Callable
 
 
+def _resolve_executable(executable: str) -> str | None:
+    """Resolve an executable via PATH (including Windows PATHEXT .cmd/.bat/.exe) or direct file path."""
+    found = shutil.which(executable)
+    if found is not None:
+        return found
+    candidate = Path(executable)
+    if not candidate.is_file():
+        return None
+    if os.name == "nt" and candidate.suffix.lower() in {".py", ".pyw"}:
+        return str(candidate)
+    if os.access(candidate, os.X_OK):
+        return str(candidate)
+    return None
+
+
 def _python_wrapped(argv: list[str]) -> list[str]:
     """Allow executable Python scripts to be passed directly on Windows."""
     if os.name == "nt" and argv:
@@ -53,6 +71,52 @@ def _python_wrapped(argv: list[str]) -> list[str]:
         if candidate.is_file() and candidate.suffix.lower() in {".py", ".pyw"}:
             return [sys.executable, str(candidate), *argv[1:]]
     return argv
+
+
+def _prepare_command(argv: list[str]) -> list[str]:
+    """Resolve argv[0] for reliable cross-platform launch (e.g. Windows .cmd/.bat) and wrap .py on Windows."""
+    if not argv:
+        return argv
+    resolved = _resolve_executable(argv[0])
+    cmd = [resolved if resolved is not None else argv[0], *argv[1:]]
+    return _python_wrapped(cmd)
+
+
+def _terminate_process_tree(process: subprocess.Popen) -> None:
+    """Reliably terminate a subprocess and its descendant process tree without leaving orphans."""
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(process.pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        if process.poll() is None:
+            try:
+                process.kill()
+            except OSError:
+                pass
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (OSError, AttributeError):
+            try:
+                process.kill()
+            except OSError:
+                pass
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        try:
+            process.kill()
+            process.wait(timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
 
 def _split_router_cmd(router_cmd: str) -> list[str]:
@@ -256,7 +320,7 @@ def run_custom_router_query(
     skill_path: Path | None = None,
 ) -> bool:
     """Run a host-agnostic custom router command without shell expansion."""
-    argv = _python_wrapped(_split_router_cmd(router_cmd))
+    argv = _prepare_command(_split_router_cmd(router_cmd))
     if not argv:
         raise ValueError("Empty --router-cmd")
 
@@ -269,21 +333,39 @@ def run_custom_router_query(
     if model:
         env["SKILL_ROUTER_MODEL"] = model
 
-    completed = subprocess.run(
-        argv,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-        cwd=str(project_root),
-        env=env,
-    )
-    if completed.returncode != 0:
+    popen_kwargs: dict = {
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "cwd": str(project_root),
+        "env": env,
+    }
+    if os.name != "nt":
+        popen_kwargs["start_new_session"] = True
+
+    process = subprocess.Popen(argv, **popen_kwargs)
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _terminate_process_tree(process)
+        try:
+            process.communicate(timeout=2)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass
+        raise
+    finally:
+        if process.stdout is not None:
+            process.stdout.close()
+        if process.stderr is not None:
+            process.stderr.close()
+
+    if process.returncode != 0:
         raise RuntimeError(
-            f"Custom router exited {completed.returncode}: {completed.stderr.strip()[:200]}"
+            f"Custom router exited {process.returncode}: {(stderr or '').strip()[:200]}"
         )
-    return parse_custom_router_output(completed.stdout)
+    return parse_custom_router_output(stdout or "")
 
 
 def parse_stream_event(line: str, clean_name: str, state: dict) -> bool | None:
@@ -382,7 +464,7 @@ def run_single_query(
         )
 
         cmd = [
-            *_python_wrapped([router_bin]),
+            *_prepare_command([router_bin]),
             "-p", query,
             "--output-format", "stream-json",
             "--verbose",
@@ -392,13 +474,16 @@ def run_single_query(
             cmd.extend(["--model", model])
 
         env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
-        process = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            cwd=str(project_root),
-            env=env,
-        )
+        popen_kwargs: dict = {
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.DEVNULL,
+            "cwd": str(project_root),
+            "env": env,
+        }
+        if os.name != "nt":
+            popen_kwargs["start_new_session"] = True
+
+        process = subprocess.Popen(cmd, **popen_kwargs)
 
         state: dict = {"pending_tool_name": None, "accumulated_json": "", "triggered": False}
         deadline = time.time() + timeout
@@ -409,16 +494,21 @@ def run_single_query(
                 assert process.stdout is not None
                 for raw_line in iter(process.stdout.readline, b""):
                     events.put(raw_line.decode("utf-8", errors="replace"))
+            except (OSError, ValueError):
+                pass
             finally:
                 events.put(None)
 
         reader = threading.Thread(target=_pump, daemon=True)
         reader.start()
 
+        verdict: bool | None = None
+        timed_out = False
         try:
             while True:
                 remaining_time = deadline - time.time()
                 if remaining_time <= 0:
+                    timed_out = True
                     break
                 try:
                     line = events.get(timeout=min(0.5, remaining_time))
@@ -428,16 +518,31 @@ def run_single_query(
                     continue
                 if line is None:
                     break
-                verdict = parse_stream_event(line, clean_name, state)
-                if verdict is not None:
-                    return verdict
+                parsed = parse_stream_event(line, clean_name, state)
+                if parsed is not None:
+                    verdict = parsed
+                    break
         finally:
-            if process.poll() is None:
-                process.kill()
-                process.wait()
+            if verdict is not None or timed_out or process.poll() is None:
+                _terminate_process_tree(process)
+            else:
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    _terminate_process_tree(process)
             if process.stdout is not None:
-                process.stdout.close()
+                try:
+                    process.stdout.close()
+                except OSError:
+                    pass
+            reader.join(timeout=2.0)
 
+        if verdict is not None:
+            return verdict
+        if timed_out:
+            raise subprocess.TimeoutExpired(cmd, timeout)
+        if process.returncode not in (0, None):
+            raise RuntimeError(f"Router CLI exited with status {process.returncode}")
         return bool(state.get("triggered", False))
     finally:
         if command_file.exists():
@@ -463,6 +568,7 @@ def evaluate_queries(
     n_runs = max(1, runs_per_query)
 
     per_query_outcomes: list[list[bool]] = [[] for _ in queries]
+    per_query_errors: list[list[str]] = [[] for _ in queries]
     with ThreadPoolExecutor(max_workers=max(1, workers)) as executor:
         future_map = {}
         for idx, item in enumerate(queries):
@@ -485,46 +591,63 @@ def evaluate_queries(
                 per_query_outcomes[idx].append(bool(fut.result()))
             except Exception as exc:
                 print(f"warning: query evaluation failed: {exc}", file=sys.stderr)
-                per_query_outcomes[idx].append(False)
+                per_query_errors[idx].append(f"{type(exc).__name__}: {exc}")
 
     results = []
-    for item, triggers in zip(queries, per_query_outcomes):
+    for item, triggers, errors in zip(queries, per_query_outcomes, per_query_errors):
         count = sum(1 for t in triggers if t)
-        total_runs = len(triggers)
-        rate = round(count / total_runs, 4) if total_runs else 0.0
+        completed_runs = len(triggers)
+        error_count = len(errors)
+        total_runs = completed_runs + error_count
         should_trigger = bool(item["should_trigger"])
-        passed = (rate >= threshold) if should_trigger else (rate < threshold)
-        results.append({
-            "query": item["query"],
-            "should_trigger": should_trigger,
-            "triggers": count,
-            "runs": total_runs,
-            "trigger_rate": rate,
-            "pass": passed,
-        })
+        if error_count > 0:
+            rate = round(count / completed_runs, 4) if completed_runs else None
+            entry: dict = {
+                "query": item["query"],
+                "should_trigger": should_trigger,
+                "triggers": count,
+                "runs": total_runs,
+                "completed_runs": completed_runs,
+                "errors": error_count,
+                "error_messages": errors,
+                "trigger_rate": rate,
+                "pass": False,
+                "status": "error",
+            }
+        else:
+            rate = round(count / completed_runs, 4) if completed_runs else 0.0
+            passed = (rate >= threshold) if should_trigger else (rate < threshold)
+            entry = {
+                "query": item["query"],
+                "should_trigger": should_trigger,
+                "triggers": count,
+                "runs": total_runs,
+                "trigger_rate": rate,
+                "pass": passed,
+            }
+        results.append(entry)
 
     passed_total = sum(1 for r in results if r["pass"])
+    errored_queries = sum(1 for r in results if r.get("errors", 0) > 0)
+    total_run_errors = sum(r.get("errors", 0) for r in results)
     total_queries = len(results)
+    summary: dict = {
+        "total": total_queries,
+        "passed": passed_total,
+        "failed": total_queries - passed_total,
+        "pass_rate": round(passed_total / total_queries, 4) if total_queries else 0.0,
+    }
+    if total_run_errors > 0:
+        summary["errored"] = errored_queries
+        summary["run_errors"] = total_run_errors
     return {
         "results": results,
-        "summary": {
-            "total": total_queries,
-            "passed": passed_total,
-            "failed": total_queries - passed_total,
-            "pass_rate": round(passed_total / total_queries, 4) if total_queries else 0.0,
-        },
+        "summary": summary,
     }
 
 
 def _command_available(executable: str) -> bool:
-    if shutil.which(executable) is not None:
-        return True
-    candidate = Path(executable)
-    if not candidate.is_file():
-        return False
-    if os.name == "nt" and candidate.suffix.lower() in {".py", ".pyw"}:
-        return True
-    return os.access(candidate, os.X_OK)
+    return _resolve_executable(executable) is not None
 
 
 def main() -> int:
@@ -669,6 +792,10 @@ def main() -> int:
         else None
     )
 
+    has_errors = (train_report["summary"].get("run_errors", 0) > 0) or bool(
+        test_report and test_report["summary"].get("run_errors", 0) > 0
+    )
+
     payload = {
         "method": method_label,
         "skill_name": skill_name,
@@ -684,13 +811,16 @@ def main() -> int:
         "train": train_report,
         "test": test_report,
     }
+    if has_errors:
+        payload["status"] = "error"
+        payload["has_errors"] = True
 
-    text_out = json.dumps(payload, indent=2)
+    text_out = json.dumps(payload, indent=2, ensure_ascii=False)
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(text_out, encoding="utf-8")
     print(text_out)
-    return 0
+    return 1 if has_errors else 0
 
 
 def _configure_utf8_stdio():

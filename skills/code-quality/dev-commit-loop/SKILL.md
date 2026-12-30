@@ -146,3 +146,6 @@ Add withdrawn/rejected/waived reasons when non-empty. Never write `backlog.md` i
 
 - `references/review-and-ledger.md` — `light`/`standard` tier rules, compact vs full state layout, `state.json` skeleton, claim statuses (`withdrawn`), frozen themes, and all Reviewer/Multi-Lens/Verifier/Rebuttal/Fresh-Eyes prompt templates. Load before Phase 3.
 - `references/gate-and-commit-contract.md` — `gate_commit_loop.py` and `git_guard.py` contracts, verdict and `commitAction` priority order, worked examples, and `TEXT_MODE` manual fallback. Load before the first gate call, before Phase 4, or when Python is unavailable.
+- `design.md` — design philosophy and guardrails. Read before and after reviewing, optimizing, or modifying this skill; do not load during routine execution.
+
+**Windows PowerShell 5.1 notes**: Use `python` or `py -3` if `python3` is absent, place `$LOOP_DIR` under `$env:TEMP\dev-commit-loop-<ts>`, chain commands with `;` and `$LASTEXITCODE` instead of `&&`, pass UTF-8 JSON to `gate_commit_loop.py` via `@' ... '@` or stdin piping instead of `<<EOF` heredocs (UTF-8 is decoded strictly on stdin), and pass relative paths normally (`git_guard.py` normalizes `--touched-file` backslashes automatically).
